@@ -97,6 +97,107 @@
       background: #ff4444;
     }
     
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    .exit-btn {
+      padding: 4px 12px;
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .exit-btn:hover {
+      color: #ff5555;
+      border-color: #ff5555;
+      background: rgba(255, 85, 85, 0.1);
+    }
+    
+    /* Exit confirmation overlay */
+    #exit-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(10, 10, 15, 0.95);
+      justify-content: center;
+      align-items: center;
+      z-index: 250;
+    }
+    
+    #exit-overlay.visible {
+      display: flex;
+    }
+    
+    .exit-box {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 32px;
+      text-align: center;
+      min-width: 320px;
+    }
+    
+    .exit-title {
+      color: #ff5555;
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    
+    .exit-message {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-bottom: 24px;
+      line-height: 1.5;
+    }
+    
+    .exit-buttons {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    
+    .exit-buttons button {
+      padding: 10px 24px;
+      border: none;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    #exit-cancel {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    
+    #exit-cancel:hover {
+      background: var(--border);
+    }
+    
+    #exit-confirm {
+      background: #ff5555;
+      color: white;
+    }
+    
+    #exit-confirm:hover {
+      background: #ff3333;
+    }
+    
     @keyframes pulse {
       0%, 100% { opacity: 1; }
       50% { opacity: 0.4; }
@@ -301,9 +402,12 @@
   <div id="app">
     <header id="header">
       <div class="logo">vigo</div>
-      <div id="status" class="connecting">
-        <span class="dot"></span>
-        <span class="text">Connecting...</span>
+      <div class="header-right">
+        <div id="status" class="connecting">
+          <span class="dot"></span>
+          <span class="text">Connecting...</span>
+        </div>
+        <button id="exit-btn" class="exit-btn" title="Exit and cleanup session">Exit</button>
       </div>
     </header>
     
@@ -323,6 +427,20 @@
         <input type="password" id="password-input" maxlength="6" placeholder="••••••" autocomplete="off" autofocus>
         <button id="auth-btn">Connect</button>
         <div id="auth-error"></div>
+      </div>
+    </div>
+    
+    <div id="exit-overlay">
+      <div class="exit-box">
+        <div class="exit-title">Exit Session?</div>
+        <div class="exit-message">
+          This will kill the tmux session and<br>
+          stop the AI assistant completely.
+        </div>
+        <div class="exit-buttons">
+          <button id="exit-cancel">Cancel</button>
+          <button id="exit-confirm">Exit &amp; Cleanup</button>
+        </div>
       </div>
     </div>
   </div>

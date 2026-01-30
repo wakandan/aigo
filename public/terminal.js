@@ -43,6 +43,10 @@
     const authBtn = document.getElementById('auth-btn');
     const authError = document.getElementById('auth-error');
     const authTitle = authOverlay.querySelector('.auth-title');
+    const exitBtn = document.getElementById('exit-btn');
+    const exitOverlay = document.getElementById('exit-overlay');
+    const exitCancel = document.getElementById('exit-cancel');
+    const exitConfirm = document.getElementById('exit-confirm');
     
     // Terminal setup
     const terminal = new Terminal({
@@ -303,6 +307,76 @@
       if (e.key === 'Enter') submitPassword();
     });
     
+    // Exit/cleanup functionality
+    function showExitConfirm() {
+      exitOverlay.classList.add('visible');
+    }
+    
+    function hideExitConfirm() {
+      exitOverlay.classList.remove('visible');
+      terminal.focus();
+    }
+    
+    function requestCleanup() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        exitOverlay.classList.remove('visible');
+        showOverlay(true, 'Cleaning up session...');
+        ws.send(JSON.stringify({ type: 'cleanup' }));
+      }
+    }
+    
+    function showCleanupComplete() {
+      hideAuth();
+      showOverlay(false);
+      
+      const completeDiv = document.createElement('div');
+      completeDiv.id = 'cleanup-overlay';
+      completeDiv.innerHTML = `
+        <div class="cleanup-box">
+          <div class="cleanup-icon">✓</div>
+          <div class="cleanup-title">Session Ended</div>
+          <div class="cleanup-message">The session has been cleaned up.<br>tmux session killed, server stopped.</div>
+          <button onclick="window.close()">Close Window</button>
+        </div>
+      `;
+      completeDiv.style.cssText = `
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: #0a0a0f; display: flex; justify-content: center;
+        align-items: center; z-index: 300;
+      `;
+      const box = completeDiv.querySelector('.cleanup-box');
+      box.style.cssText = `
+        background: #12121a; border: 1px solid #1a1a25; border-radius: 8px;
+        padding: 40px; text-align: center;
+      `;
+      const icon = completeDiv.querySelector('.cleanup-icon');
+      icon.style.cssText = 'font-size: 48px; margin-bottom: 16px; color: #00ff88;';
+      const title = completeDiv.querySelector('.cleanup-title');
+      title.style.cssText = 'color: #00ff88; font-size: 20px; font-weight: 600; margin-bottom: 12px;';
+      const msg = completeDiv.querySelector('.cleanup-message');
+      msg.style.cssText = 'color: #888; margin-bottom: 24px; line-height: 1.5;';
+      const btn = completeDiv.querySelector('button');
+      btn.style.cssText = `
+        padding: 12px 32px; background: #1a1a25; color: #e0e0e0;
+        border: 1px solid #2a2a35; border-radius: 4px; cursor: pointer;
+        font-family: inherit; font-size: 14px;
+      `;
+      
+      document.body.appendChild(completeDiv);
+    }
+    
+    // Exit button handlers
+    exitBtn.addEventListener('click', showExitConfirm);
+    exitCancel.addEventListener('click', hideExitConfirm);
+    exitConfirm.addEventListener('click', requestCleanup);
+    
+    // ESC to close exit confirm
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && exitOverlay.classList.contains('visible')) {
+        hideExitConfirm();
+      }
+    });
+    
     function setStatus(status, text) {
       statusEl.className = status;
       statusText.textContent = text;
@@ -441,6 +515,11 @@
             
             if (msg.type === 'session_expired') {
               showSessionExpired();
+              return;
+            }
+            
+            if (msg.type === 'cleanup_complete') {
+              showCleanupComplete();
               return;
             }
           } catch {
