@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { parseArgs } from '../lib/cli.js';
-import { hasSession, createSession } from '../lib/tmux.js';
+import { isTmuxInstalled, hasSession, createSession } from '../lib/tmux.js';
 import { startServer } from '../lib/server.js';
 import { startTunnel } from '../lib/tunnel.js';
 import crypto from 'crypto';
@@ -82,6 +82,17 @@ async function main() {
   if (vigoArgs.version) {
     console.log(`vigo v${VERSION}`);
     process.exit(0);
+  }
+  
+  // Check if tmux is installed
+  if (!isTmuxInstalled()) {
+    console.error('Error: tmux is not installed or not in PATH');
+    console.error('');
+    console.error('Install tmux:');
+    console.error('  macOS:  brew install tmux');
+    console.error('  Ubuntu: sudo apt install tmux');
+    console.error('  Arch:   sudo pacman -S tmux');
+    process.exit(1);
   }
   
   const sessionName = vigoArgs.session || 'claude-code';
