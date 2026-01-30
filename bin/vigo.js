@@ -2,12 +2,27 @@
 
 import { parseArgs } from '../lib/cli.js';
 import { isTmuxInstalled, hasSession, createSession } from '../lib/tmux.js';
+import { isAgentInstalled, checkAgentAuth } from '../lib/cursor.js';
 import { startServer } from '../lib/server.js';
 import { startTunnel } from '../lib/tunnel.js';
 import { findAvailablePort } from '../lib/port.js';
 import crypto from 'crypto';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
+
+// Tool configurations
+const TOOLS = {
+  claude: {
+    name: 'Claude Code',
+    command: 'claude',
+    defaultSession: 'claude-code'
+  },
+  cursor: {
+    name: 'Cursor Agent',
+    command: 'agent',
+    defaultSession: 'cursor-agent'
+  }
+};
 
 function printBanner(info) {
   const accessUrl = info.tunnelUrl 
@@ -18,9 +33,12 @@ function printBanner(info) {
   const exitStr = info.exitTimeout > 0 ? `${info.exitTimeout}min` : 'off';
   const timeoutStr = `lock:${lockStr} exit:${exitStr}`;
 
+  const toolTitle = info.tool === 'cursor' ? 'Cursor Agent' : 'Claude Code';
+  const header = `vigo - ${toolTitle} Web Terminal`;
+
   console.log('');
   console.log('┌────────────────────────────────────────┐');
-  console.log('│  vigo - Claude Code Web Terminal       │');
+  console.log(`│  ${header.padEnd(37)}│`);
   console.log('├────────────────────────────────────────┤');
   console.log(`│  Session:  ${info.session.padEnd(27)}│`);
   console.log(`│  Local:    ${info.localUrl.padEnd(27)}│`);
@@ -40,17 +58,23 @@ function printBanner(info) {
 
 function printHelp() {
   console.log(`
-vigo v${VERSION} - Stream Claude Code to the web
+vigo v${VERSION} - Stream Claude Code or Cursor Agent to the web
 
 Usage:
   vigo [options] claude [claude-args]
+  vigo [options] cursor [cursor-args]
+  vigo [options] agent [agent-args]
   vigo [options] --attach <session>
+
+Tools:
+  claude                    Use Claude Code CLI
+  cursor, agent             Use Cursor Agent CLI
 
 Options:
   --port, -p <port>         Web server port (default: 3000, auto-selects if busy)
-  --session, -s <name>      tmux session name (default: claude-code)
+  --session, -s <name>      tmux session name (default: claude-code or cursor-agent)
   --tunnel, -t <type>       Auto-start tunnel: ngrok, cloudflared, none (default: none)
-  --attach, -a <session>    Attach to existing tmux session (don't start claude)
+  --attach, -a <session>    Attach to existing tmux session (don't start new)
   --password, -P <pass>     Custom password (default: auto-generated 6-char)
   --timeout, -T <mins>      Lock screen after inactivity (default: 15, 0=disabled)
   --exit-timeout, -E <mins> Exit session after inactivity (default: 30, 0=disabled)
@@ -58,18 +82,19 @@ Options:
   --version, -v             Show version
 
 Examples:
-  vigo claude                           Start claude in tmux + web server
+  vigo claude                           Start Claude Code in tmux + web server
+  vigo cursor                           Start Cursor Agent in tmux + web server
   vigo --tunnel ngrok claude            With ngrok tunnel
-  vigo -p 8080 -s myproject claude      Custom port and session
-  vigo claude --model sonnet            Pass args to claude
+  vigo -p 8080 -s myproject cursor      Custom port and session
+  vigo claude --model sonnet            Pass args to Claude
+  vigo cursor --model gpt-5             Pass args to Cursor Agent
   vigo --attach myproject               Attach to existing session
-  vigo -P mypass123 claude              Custom password
-  vigo -T 30 -E 60 claude               30min lock, 60min exit timeout
+  vigo -P mypass123 cursor              Custom password
 `);
 }
 
 async function main() {
-  const { vigoArgs, claudeArgs } = parseArgs(process.argv.slice(2));
+  const { vigoArgs, toolArgs, tool } = parseArgs(process.argv.slice(2));
   
   // Handle help and version
   if (vigoArgs.help) {
@@ -93,7 +118,37 @@ async function main() {
     process.exit(1);
   }
   
-  const sessionName = vigoArgs.session || 'claude-code';
+  // Determine which tool to use
+  const activeTool = tool || 'claude'; // Default to claude for backward compatibility
+  const toolConfig = TOOLS[activeTool];
+  
+  // Check if the tool CLI is installed (for non-attach mode)
+  if (!vigoArgs.attach && activeTool === 'cursor') {
+    if (!isAgentInstalled()) {
+      console.error('Error: Cursor Agent CLI is not installed or not in PATH');
+      console.error('');
+      console.error('Install Cursor CLI:');
+      console.error('  curl https://cursor.com/install -fsS | bash');
+      console.error('');
+      console.error('Then authenticate:');
+      console.error('  agent login');
+      process.exit(1);
+    }
+    
+    // Check authentication
+    const authStatus = checkAgentAuth();
+    if (!authStatus.authenticated) {
+      console.error('Warning: Cursor Agent may not be authenticated');
+      console.error(`  ${authStatus.message}`);
+      console.error('');
+      console.error('To authenticate:');
+      console.error('  agent login');
+      console.error('  # or set CURSOR_API_KEY environment variable');
+      console.error('');
+    }
+  }
+  
+  const sessionName = vigoArgs.session || toolConfig.defaultSession;
   const requestedPort = vigoArgs.port || 3000;
   const tunnelType = vigoArgs.tunnel || 'none';
   
@@ -143,9 +198,9 @@ async function main() {
     if (hasSession(sessionName)) {
       console.log(`✓ Using existing tmux session: ${sessionName}`);
     } else {
-      // Create new session with claude
-      console.log(`✓ Creating tmux session: ${sessionName}`);
-      createSession(sessionName, claudeArgs);
+      // Create new session with the selected tool
+      console.log(`✓ Creating tmux session: ${sessionName} (${toolConfig.name})`);
+      createSession(sessionName, toolConfig.command, toolArgs);
     }
   }
   
@@ -193,7 +248,8 @@ async function main() {
     token,
     password,
     lockTimeout,
-    exitTimeout
+    exitTimeout,
+    tool: activeTool
   });
   
   // Keep process alive

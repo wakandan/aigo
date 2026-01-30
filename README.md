@@ -1,8 +1,8 @@
 # vigo
 
-Stream Claude Code to the web - run Claude remotely from any device.
+Stream AI coding assistants to the web - run Claude Code or Cursor Agent remotely from any device.
 
-**vigo** wraps Claude Code in a tmux session and streams it to your browser via WebSocket, letting you access your Claude Code session from your phone, tablet, or any browser.
+**vigo** wraps Claude Code or Cursor Agent in a tmux session and streams it to your browser via WebSocket, letting you access your AI coding sessions from your phone, tablet, or any browser.
 
 ## Quick Start
 
@@ -16,15 +16,20 @@ npm link
 # Start Claude Code with web access
 vigo claude
 
-# Or with ngrok tunnel for remote access
+# Or start Cursor Agent with web access
+vigo cursor
+
+# With ngrok tunnel for remote access
 vigo --tunnel ngrok claude
+vigo --tunnel ngrok cursor
 ```
 
 ## Requirements
 
 - **Node.js** 18+
 - **tmux** installed and in PATH
-- **Claude Code CLI** installed (`claude` command)
+- **Claude Code CLI** installed (`claude` command) - for Claude Code support
+- **Cursor Agent CLI** installed (`agent` command) - for Cursor support
 - **ngrok** or **cloudflared** (optional, for tunneling)
 
 ### Installing tmux
@@ -40,6 +45,19 @@ sudo apt install tmux
 sudo pacman -S tmux
 ```
 
+### Installing Cursor Agent CLI
+
+```bash
+# Install Cursor CLI
+curl https://cursor.com/install -fsS | bash
+
+# Authenticate (required before first use)
+agent login
+
+# Or use API key for headless/automation
+export CURSOR_API_KEY=your_api_key_here
+```
+
 ### Installing ngrok (optional)
 
 ```bash
@@ -53,11 +71,17 @@ brew install ngrok
 
 ```
 vigo [options] claude [claude-args]
+vigo [options] cursor [cursor-args]
+vigo [options] agent [agent-args]
 vigo [options] --attach <session>
+
+Tools:
+  claude                    Use Claude Code CLI
+  cursor, agent             Use Cursor Agent CLI
 
 Options:
   --port, -p <port>         Web server port (default: 3000, auto-selects if busy)
-  --session, -s <name>      tmux session name (default: claude-code)
+  --session, -s <name>      tmux session name (default: claude-code or cursor-agent)
   --tunnel, -t <type>       Auto-start tunnel: ngrok, cloudflared, none (default: none)
   --attach, -a <session>    Attach to existing tmux session
   --password, -P <pass>     Custom password (default: auto-generated 6-char)
@@ -70,39 +94,32 @@ Options:
 ### Examples
 
 ```bash
-# Basic: start Claude in tmux + web server (local access only)
-vigo claude
+# Claude Code Examples
+vigo claude                           # Start Claude in tmux + web server
+vigo --tunnel ngrok claude            # With ngrok tunnel
+vigo -p 8080 -s myproject claude      # Custom port and session
+vigo claude --model sonnet            # Pass args to Claude
 
-# With ngrok tunnel for remote access
-vigo --tunnel ngrok claude
+# Cursor Agent Examples
+vigo cursor                           # Start Cursor Agent in tmux + web server
+vigo --tunnel ngrok cursor            # With ngrok tunnel
+vigo -p 8080 -s myproject cursor      # Custom port and session
+vigo cursor --model gpt-5             # Pass args to Cursor Agent
 
-# Custom port and session name
-vigo -p 8080 -s myproject claude
-
-# Pass arguments to Claude
-vigo claude --model sonnet
-
-# Attach to an existing tmux session
-vigo --attach myproject
+# General Examples
+vigo --attach myproject               # Attach to existing tmux session
+vigo -P mypass123 claude              # Custom password
+vigo -T 30 -E 60 cursor               # 30min lock, 60min exit timeout
+vigo -T 0 -E 0 claude                 # Disable timeouts entirely
 
 # Run multiple sessions (ports auto-selected)
-vigo -s project-a claude    # Gets port 3000
-vigo -s project-b claude    # Gets port 3001 (auto)
-vigo -s project-c claude    # Gets port 3002 (auto)
-
-# Custom password
-vigo -P mypass123 claude
-
-# Longer timeout for long-running sessions
-vigo -T 30 -E 60 claude     # 30min lock, 60min exit
-
-# Disable timeouts entirely
-vigo -T 0 -E 0 claude
+vigo -s project-a claude              # Gets port 3000
+vigo -s project-b cursor              # Gets port 3001 (auto)
 ```
 
 ## How It Works
 
-1. **vigo** creates a tmux session and runs `claude` inside it
+1. **vigo** creates a tmux session and runs `claude` or `agent` inside it
 2. A local web server starts, serving an xterm.js terminal
 3. The server attaches to the tmux session via node-pty
 4. Your browser connects via WebSocket for real-time terminal streaming
@@ -122,6 +139,18 @@ vigo -T 0 -E 0 claude
 Access URL:
   https://abc123.ngrok.io/t/a1b2c3d4...
 ```
+
+## Cursor vs Claude Code
+
+| Feature | Claude Code | Cursor Agent |
+|---------|-------------|--------------|
+| Command | `vigo claude` | `vigo cursor` |
+| CLI Binary | `claude` | `agent` |
+| Authentication | Claude API key / OAuth | Browser login or `CURSOR_API_KEY` |
+| Models | Claude models | Multiple (GPT-5, Claude, etc.) via subscription |
+| Session Default | `claude-code` | `cursor-agent` |
+
+**When to use Cursor:** If you have a Cursor subscription but don't have direct Claude API access, Cursor Agent provides an alternative way to access AI coding assistance remotely.
 
 ## Security
 
@@ -156,7 +185,7 @@ After 15 minutes of no interaction (mouse movement, typing, etc.), the session l
 ### Exit Timeout (default: 30 minutes)
 After 30 minutes of total inactivity (no user login or interaction), the session completely terminates:
 - The tmux session is killed
-- Claude Code is stopped
+- Claude Code / Cursor Agent is stopped
 - The server exits
 
 Disable with `-T 0 -E 0` if you need unattended long-running sessions.
@@ -164,7 +193,7 @@ Disable with `-T 0 -E 0` if you need unattended long-running sessions.
 ## Browser Notifications
 
 vigo can send browser notifications when:
-- Claude Code is waiting for input
+- The AI assistant is waiting for input
 - The WebSocket connection is lost
 
 Notifications are only sent when the browser tab is not active. Allow notifications when prompted for the best experience.
@@ -191,9 +220,11 @@ Re-attach later:
 ```bash
 # Via vigo
 vigo --attach claude-code
+vigo --attach cursor-agent
 
 # Or directly with tmux
 tmux attach -t claude-code
+tmux attach -t cursor-agent
 ```
 
 ## Troubleshooting
@@ -209,6 +240,33 @@ Make sure Claude Code CLI is installed and in your PATH:
 ```bash
 # Check if claude is available
 which claude
+```
+
+### "agent: command not found" (Cursor)
+
+Install the Cursor Agent CLI:
+
+```bash
+# Install
+curl https://cursor.com/install -fsS | bash
+
+# Verify installation
+which agent
+```
+
+### Cursor authentication issues
+
+Make sure you're authenticated:
+
+```bash
+# Interactive login (opens browser)
+agent login
+
+# Check status
+agent status
+
+# Or use API key
+export CURSOR_API_KEY=your_api_key_here
 ```
 
 ### "posix_spawnp failed" error
@@ -248,6 +306,7 @@ Try resizing your browser window to trigger a terminal resize.
 ```bash
 # Run without installing globally
 node bin/vigo.js claude
+node bin/vigo.js cursor
 
 # Watch for changes (requires nodemon)
 npx nodemon bin/vigo.js claude
