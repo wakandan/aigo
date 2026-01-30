@@ -17,11 +17,12 @@ function printBanner(info) {
   console.log('┌────────────────────────────────────────┐');
   console.log('│  vigo - Claude Code Web Terminal       │');
   console.log('├────────────────────────────────────────┤');
-  console.log(`│  Session: ${info.session.padEnd(28)}│`);
-  console.log(`│  Local:   ${info.localUrl.padEnd(28)}│`);
+  console.log(`│  Session:  ${info.session.padEnd(27)}│`);
+  console.log(`│  Local:    ${info.localUrl.padEnd(27)}│`);
   if (info.tunnelUrl) {
-    console.log(`│  Tunnel:  ${info.tunnelUrl.padEnd(28)}│`);
+    console.log(`│  Tunnel:   ${info.tunnelUrl.padEnd(27)}│`);
   }
+  console.log(`│  Password: ${info.password.padEnd(27)}│`);
   console.log('└────────────────────────────────────────┘');
   console.log('');
   console.log('Access URL:');
@@ -88,6 +89,15 @@ async function main() {
   // Generate secure token (16 bytes = 32 hex chars, short enough for easy copying)
   const token = crypto.randomBytes(16).toString('hex');
   
+  // Generate 6-char alphanumeric password
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'; // no ambiguous chars
+  let password = '';
+  const randomBytes = crypto.randomBytes(6);
+  for (let i = 0; i < 6; i++) {
+    password += chars[randomBytes[i] % chars.length];
+  }
+
+  
   // Handle --attach mode
   if (vigoArgs.attach) {
     const attachSession = typeof vigoArgs.attach === 'string' ? vigoArgs.attach : sessionName;
@@ -112,7 +122,7 @@ async function main() {
   
   // Start web server
   console.log(`✓ Starting web server on port ${port}...`);
-  const server = await startServer({ port, token, session: actualSession });
+  const server = await startServer({ port, token, password, session: actualSession });
   
   // Start tunnel if requested
   let tunnelUrl = null;
@@ -142,7 +152,8 @@ async function main() {
     session: actualSession,
     localUrl: `http://localhost:${port}`,
     tunnelUrl,
-    token
+    token,
+    password
   });
   
   // Keep process alive

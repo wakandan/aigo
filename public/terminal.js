@@ -38,6 +38,10 @@
     const overlay = document.getElementById('reconnect-overlay');
     const overlayMessage = overlay.querySelector('.message');
     const reconnectBtn = document.getElementById('reconnect-btn');
+    const authOverlay = document.getElementById('auth-overlay');
+    const passwordInput = document.getElementById('password-input');
+    const authBtn = document.getElementById('auth-btn');
+    const authError = document.getElementById('auth-error');
     
     // Terminal setup
     const terminal = new Terminal({
@@ -100,8 +104,46 @@
     let ws = null;
     let reconnectAttempts = 0;
     let reconnectTimer = null;
+    let authenticated = false;
+    let savedPassword = null;
     const MAX_RECONNECT_ATTEMPTS = 10;
     const RECONNECT_DELAY = 2000;
+    
+    function showAuth() {
+      authOverlay.classList.add('visible');
+      authError.textContent = '';
+      passwordInput.value = '';
+      passwordInput.focus();
+    }
+    
+    function hideAuth() {
+      authOverlay.classList.remove('visible');
+    }
+    
+    function submitPassword() {
+      const pwd = passwordInput.value.trim();
+      if (pwd.length !== 6) {
+        authError.textContent = 'Password must be 6 characters';
+        return;
+      }
+      authError.textContent = '';
+      savedPassword = pwd;
+      
+      // Send auth message with terminal dimensions
+      const dimensions = fitAddon ? fitAddon.proposeDimensions() : { cols: 80, rows: 24 };
+      ws.send(JSON.stringify({
+        type: 'auth',
+        password: pwd,
+        cols: dimensions?.cols || 80,
+        rows: dimensions?.rows || 24
+      }));
+    }
+    
+    // Auth button and enter key
+    authBtn.addEventListener('click', submitPassword);
+    passwordInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') submitPassword();
+    });
     
     function setStatus(status, text) {
       statusEl.className = status;
@@ -136,25 +178,65 @@
       
       ws.onopen = () => {
         console.log('WebSocket connected');
-        setStatus('connected', 'Connected');
+        setStatus('connecting', 'Authenticating...');
         showOverlay(false);
         reconnectAttempts = 0;
-        
-        // Send initial terminal size
-        sendResize();
-        
-        // Focus terminal
-        terminal.focus();
+        // Don't send resize yet - wait for auth
       };
       
       ws.onmessage = (event) => {
-        // Write received data to terminal
-        terminal.write(event.data);
+        const data = event.data;
+        
+        // Check for JSON control messages
+        if (data.startsWith('{')) {
+          try {
+            const msg = JSON.parse(data);
+            
+            if (msg.type === 'auth_required') {
+              // Show password prompt (or auto-submit if we have saved password)
+              if (savedPassword) {
+                const dimensions = fitAddon ? fitAddon.proposeDimensions() : { cols: 80, rows: 24 };
+                ws.send(JSON.stringify({
+                  type: 'auth',
+                  password: savedPassword,
+                  cols: dimensions?.cols || 80,
+                  rows: dimensions?.rows || 24
+                }));
+              } else {
+                showAuth();
+              }
+              return;
+            }
+            
+            if (msg.type === 'auth_success') {
+              authenticated = true;
+              hideAuth();
+              setStatus('connected', 'Connected');
+              terminal.focus();
+              return;
+            }
+            
+            if (msg.type === 'auth_failed') {
+              authError.textContent = 'Invalid password';
+              savedPassword = null;
+              passwordInput.value = '';
+              passwordInput.focus();
+              return;
+            }
+          } catch {
+            // Not JSON, treat as terminal data
+          }
+        }
+        
+        // Write terminal data
+        terminal.write(data);
       };
       
       ws.onclose = (event) => {
         console.log('WebSocket closed:', event.code, event.reason);
         setStatus('disconnected', 'Disconnected');
+        authenticated = false;
+        hideAuth();
         
         if (event.code !== 1000) {
           // Abnormal close, try to reconnect
@@ -202,7 +284,7 @@
     
     // Handle terminal input
     terminal.onData((data) => {
-      if (ws && ws.readyState === WebSocket.OPEN) {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
         ws.send(data);
       }
     });
@@ -221,7 +303,7 @@
     
     // Handle terminal resize
     terminal.onResize(({ cols, rows }) => {
-      if (ws && ws.readyState === WebSocket.OPEN) {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
         ws.send(JSON.stringify({ type: 'resize', cols, rows }));
       }
     });
