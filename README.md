@@ -208,9 +208,19 @@ If the default port (3000) or your specified port is already in use, vigo automa
 
 This allows running multiple vigo sessions simultaneously without manual port management.
 
-## Session Persistence
+## Exiting and Cleanup
 
-When you press `Ctrl+C`:
+### Full Cleanup (from web interface)
+Click the **Exit** button in the top-right corner of the web interface to:
+- Kill the tmux session
+- Stop the AI assistant (Claude/Cursor)
+- Shut down the vigo server
+
+A confirmation dialog will appear before cleanup. This is useful when you're done with a session and want to free all resources.
+
+### Session Persistence (Ctrl+C on server)
+
+When you press `Ctrl+C` on the terminal running vigo:
 - The web server stops
 - The tunnel closes
 - **The tmux session keeps running!**
