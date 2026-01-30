@@ -63,8 +63,8 @@ Options:
   --tunnel, -t <type>       Tunnel: ngrok, cloudflared, none (default: ${config.defaultTunnel})
   --attach, -a <session>    Attach to existing tmux session (don't start new)
   --password, -P <pass>     Custom password (default: auto-generated ${config.passwordLength}-char)
-  --timeout, -T <mins>      Lock screen after inactivity (default: ${config.lockTimeout}, 0=disabled)
-  --exit-timeout, -E <mins> Exit session after inactivity (default: ${config.exitTimeout}, 0=disabled)
+  --timeout, -T <mins>      Lock screen after inactivity (default: disabled)
+  --exit-timeout, -E <mins> Exit session after inactivity (default: disabled)
   --help, -h                Show this help message
   --version, -v             Show version
 

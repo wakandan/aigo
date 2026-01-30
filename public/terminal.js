@@ -14,6 +14,13 @@
   }
   
   function init() {
+    // Initialize viewport height CSS variable early
+    const initialViewportHeight = window.visualViewport?.height || window.innerHeight;
+    document.documentElement.style.setProperty(
+      '--visual-viewport-height', 
+      `${initialViewportHeight}px`
+    );
+    
     // Extract token from URL path: /t/:token
     const pathParts = window.location.pathname.split('/');
     const tokenIndex = pathParts.indexOf('t') + 1;
@@ -681,11 +688,19 @@
       }
     });
     
-    // Handle window resize
+    // Handle window resize (works alongside Visual Viewport API)
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
+        // Update CSS variable for fallback browsers without Visual Viewport API
+        if (!window.visualViewport) {
+          document.documentElement.style.setProperty(
+            '--visual-viewport-height', 
+            `${window.innerHeight}px`
+          );
+        }
+        
         if (fitAddon) {
           fitAddon.fit();
         }
@@ -708,12 +723,42 @@
       connect();
     });
     
-    // Prevent default touch behaviors that interfere with terminal
-    document.addEventListener('touchmove', (e) => {
-      if (e.target.closest('#terminal')) {
-        // Allow scrolling in terminal
-      }
-    }, { passive: true });
+    // Improved touch scrolling for terminal
+    (function setupTouchScrolling() {
+      const terminalContainer = document.getElementById('terminal-container');
+      let touchStartY = 0;
+      let touchStartX = 0;
+      
+      // Allow touch scrolling in terminal viewport
+      terminalContainer.addEventListener('touchstart', (e) => {
+        touchStartY = e.touches[0].clientY;
+        touchStartX = e.touches[0].clientX;
+      }, { passive: true });
+      
+      terminalContainer.addEventListener('touchmove', (e) => {
+        const touch = e.touches[0];
+        const deltaY = touchStartY - touch.clientY;
+        const deltaX = touchStartX - touch.clientX;
+        
+        // Find xterm viewport for scrolling
+        const viewport = terminalContainer.querySelector('.xterm-viewport');
+        if (viewport) {
+          // Check if mostly vertical scroll
+          if (Math.abs(deltaY) > Math.abs(deltaX)) {
+            // Let viewport handle the scroll naturally
+            // Don't prevent default to allow native scrolling
+          }
+        }
+      }, { passive: true });
+      
+      // Prevent pull-to-refresh on the whole page but allow terminal scrolling
+      document.addEventListener('touchmove', (e) => {
+        // Only prevent if at top of page and pulling down
+        if (window.scrollY === 0 && !e.target.closest('#terminal-container')) {
+          // Don't prevent - let the browser handle it with overscroll-behavior CSS
+        }
+      }, { passive: true });
+    })();
     
     // Handle visibility change - reconnect when tab becomes visible
     document.addEventListener('visibilitychange', () => {
@@ -731,12 +776,98 @@
       }
     });
     
-    // Mobile keyboard handling
+    // Mobile keyboard handling with Visual Viewport API
+    function handleVisualViewport() {
+      if (!window.visualViewport) return;
+      
+      const viewport = window.visualViewport;
+      let isKeyboardVisible = false;
+      let initialHeight = viewport.height;
+      
+      function updateViewportHeight() {
+        // Set CSS custom property for accurate viewport height
+        document.documentElement.style.setProperty(
+          '--visual-viewport-height', 
+          `${viewport.height}px`
+        );
+        
+        // Detect keyboard visibility (keyboard takes significant screen space)
+        const heightDiff = initialHeight - viewport.height;
+        const keyboardThreshold = 100; // pixels
+        const wasKeyboardVisible = isKeyboardVisible;
+        isKeyboardVisible = heightDiff > keyboardThreshold;
+        
+        // Toggle keyboard class on body
+        if (isKeyboardVisible) {
+          document.body.classList.add('keyboard-visible');
+        } else {
+          document.body.classList.remove('keyboard-visible');
+        }
+        
+        // Refit terminal when keyboard state changes
+        if (wasKeyboardVisible !== isKeyboardVisible) {
+          if (fitAddon) {
+            setTimeout(() => {
+              fitAddon.fit();
+              sendResize();
+            }, 50);
+          }
+        }
+      }
+      
+      function handleViewportResize() {
+        updateViewportHeight();
+        
+        // Refit terminal on viewport resize
+        if (fitAddon) {
+          fitAddon.fit();
+        }
+      }
+      
+      // Reset initial height on orientation change
+      function handleOrientationChange() {
+        setTimeout(() => {
+          initialHeight = viewport.height;
+          updateViewportHeight();
+        }, 100);
+      }
+      
+      viewport.addEventListener('resize', handleViewportResize);
+      viewport.addEventListener('scroll', () => {
+        // Prevent the viewport from scrolling when keyboard appears
+        window.scrollTo(0, 0);
+      });
+      
+      // Handle orientation changes
+      window.addEventListener('orientationchange', handleOrientationChange);
+      
+      // Initial setup
+      updateViewportHeight();
+    }
+    
+    // Initialize Visual Viewport handling
+    handleVisualViewport();
+    
+    // Legacy keyboard handling fallback
     if (terminal.textarea) {
       terminal.textarea.addEventListener('focus', () => {
+        // Small delay to let keyboard animation complete
         setTimeout(() => {
-          terminalEl.scrollIntoView({ behavior: 'smooth', block: 'end' });
+          if (fitAddon) {
+            fitAddon.fit();
+            sendResize();
+          }
         }, 300);
+      });
+      
+      terminal.textarea.addEventListener('blur', () => {
+        // Refit when keyboard closes
+        setTimeout(() => {
+          if (fitAddon) {
+            fitAddon.fit();
+            sendResize();
+          }
+        }, 100);
       });
     }
     

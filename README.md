@@ -87,8 +87,8 @@ Options:
   --tunnel, -t <type>       Tunnel: ngrok, cloudflared, none (default: ngrok)
   --attach, -a <session>    Attach to existing tmux session
   --password, -P <pass>     Custom password (default: auto-generated 6-char)
-  --timeout, -T <mins>      Lock screen after inactivity (default: 15, 0=disabled)
-  --exit-timeout, -E <mins> Exit session after inactivity (default: 30, 0=disabled)
+  --timeout, -T <mins>      Lock screen after inactivity (default: 0=disabled)
+  --exit-timeout, -E <mins> Exit session after inactivity (default: 0=disabled)
   --help, -h                Show help
   --version, -v             Show version
 ```
@@ -111,8 +111,8 @@ vigo cursor --model gpt-5             # Pass args to Cursor Agent
 # General Examples
 vigo --attach myproject               # Attach to existing tmux session
 vigo -P mypass123 claude              # Custom password
-vigo -T 30 -E 60 cursor               # 30min lock, 60min exit timeout
-vigo -T 0 -E 0 claude                 # Disable timeouts entirely
+vigo -T 15 -E 30 cursor               # 15min lock, 30min exit timeout
+vigo -T 0 -E 0 claude                 # Disable timeouts (default behavior)
 
 # Run multiple sessions (ports auto-selected)
 vigo -s project-a claude              # Gets port 3000
@@ -130,15 +130,15 @@ export const config = {
   defaultTunnel: 'ngrok',        // 'ngrok', 'cloudflared', or 'none'
   
   // Session Timeouts (minutes, 0 = disabled)
-  lockTimeout: 15,               // Lock screen after inactivity
-  exitTimeout: 30,               // Exit session after inactivity
+  lockTimeout: 0,                // Lock screen after inactivity (default: disabled)
+  exitTimeout: 0,                // Exit session after inactivity (default: disabled)
   
   // Tool Settings
   defaultTool: 'claude',         // 'claude' or 'cursor'
   
   // Security Settings
   passwordLength: 6,
-  tokenBytes: 16,                // URL token length (hex = 2x chars)
+  tokenBytes: 2,                 // URL token length (hex = 2x chars)
   
   // ... more options
 };
@@ -160,7 +160,7 @@ export const config = {
 │  Local:    http://localhost:3000       │
 │  Tunnel:   https://abc123.ngrok.io     │
 │  Password: Xk7mNp                      │
-│  Timeout:  lock:15min exit:30min       │
+│  Timeout:  lock:off exit:off           │
 └────────────────────────────────────────┘
 
 Access URL:
@@ -183,39 +183,39 @@ Access URL:
 
 vigo uses multiple layers of security:
 
-1. **URL Token** - A random 32-character token in the URL path (`/t/<token>`)
+1. **URL Token** - A random 4-character token in the URL path (`/t/<token>`)
 2. **Password** - A 6-character alphanumeric password (or custom password via `-P`)
-3. **Session Lock** - Screen locks after 15 minutes of inactivity (configurable)
-4. **Auto Exit** - Session terminates after 30 minutes of total inactivity (configurable)
+3. **Session Lock** - Screen locks after inactivity (disabled by default, enable with `-T <mins>`)
+4. **Auto Exit** - Session terminates after inactivity (disabled by default, enable with `-E <mins>`)
 
 **Security features:**
 - Token required in URL (403 Forbidden without it)
 - Password required before terminal access
 - Password uses unambiguous characters (no 0/O, 1/l/I)
-- Lock screen requires re-entering password after inactivity
-- Session auto-terminates and kills tmux after extended inactivity
+- Lock screen requires re-entering password after inactivity (when enabled)
+- Session auto-terminates and kills tmux after extended inactivity (when enabled)
 - HTTPS via ngrok (encrypted in transit)
 
 **Recommendations:**
 - Use HTTPS (ngrok provides this automatically)
 - Don't share your access URL or password publicly
 - Use strong custom passwords for sensitive sessions
-- Keep default timeouts enabled for security
+- Enable timeouts (`-T 15 -E 30`) for shared or sensitive environments
 
 ## Session Timeouts
 
-vigo has two timeout mechanisms for long-running sessions:
+vigo has two optional timeout mechanisms (both disabled by default for persistent sessions):
 
-### Lock Timeout (default: 15 minutes)
-After 15 minutes of no interaction (mouse movement, typing, etc.), the session locks and requires password re-entry. The WebSocket connection stays open, so you don't lose any terminal state.
+### Lock Timeout (default: disabled)
+When enabled with `-T <minutes>`, the session locks after the specified period of no interaction (mouse movement, typing, etc.) and requires password re-entry. The WebSocket connection stays open, so you don't lose any terminal state.
 
-### Exit Timeout (default: 30 minutes)
-After 30 minutes of total inactivity (no user login or interaction), the session completely terminates:
+### Exit Timeout (default: disabled)
+When enabled with `-E <minutes>`, the session completely terminates after the specified period of total inactivity (no user login or interaction):
 - The tmux session is killed
 - Claude Code / Cursor Agent is stopped
 - The server exits
 
-Disable with `-T 0 -E 0` if you need unattended long-running sessions.
+Enable timeouts for security in shared environments: `vigo -T 15 -E 30 claude`
 
 ## Browser Notifications
 
@@ -243,6 +243,33 @@ The buttons are automatically shown based on:
 - Mobile user agent detection
 - Screen width (768px or less)
 - Coarse pointer media query (touch screens)
+
+### Mobile Keyboard Handling
+
+vigo uses the Visual Viewport API to properly handle mobile keyboard appearance:
+- **Dynamic viewport resizing**: The terminal automatically resizes when the keyboard appears/disappears
+- **Touch scrolling**: Smooth scrolling within the terminal output
+- **Control buttons auto-hide**: Mobile control buttons hide when the keyboard is open to maximize screen space
+- **Reduced header**: The header shrinks when the keyboard is visible for more terminal space
+
+The terminal container uses `dvh` (dynamic viewport height) units which properly account for the mobile browser chrome and virtual keyboard, ensuring the interface always fits the visible screen area.
+
+## Running Persistently
+
+To keep vigo running indefinitely (even after closing your terminal), run it inside tmux or use a process manager:
+
+```bash
+# Run vigo inside its own tmux session
+tmux new-session -d -s vigo-server 'vigo claude'
+
+# Attach to check status
+tmux attach -t vigo-server
+
+# Or use pm2 for auto-restart on crash
+pm2 start "vigo claude" --name vigo-session
+```
+
+When the vigo server stays running, your ngrok URL remains stable and you can return to the same URL anytime.
 
 ## Auto Port Selection
 
@@ -304,7 +331,7 @@ tmux attach -t cursor-agent
 
 ### Inactivity Timeout Exit
 
-When the exit timeout is reached (default: 30 minutes of inactivity):
+When the exit timeout is enabled and reached:
 1. Server detects no user activity for the configured duration
 2. Kills the tmux session
 3. Notifies all connected clients with "Session Expired" message
@@ -314,7 +341,7 @@ When the exit timeout is reached (default: 30 minutes of inactivity):
 
 **Result:** Full cleanup, similar to web exit. Web clients see a "Session Expired" overlay.
 
-Disable with `--exit-timeout 0` or `-E 0` if you need unattended long-running sessions.
+**Note:** Exit timeout is disabled by default. Enable with `--exit-timeout <mins>` or `-E <mins>` for security in shared environments.
 
 ## Troubleshooting
 
