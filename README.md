@@ -56,7 +56,7 @@ vigo [options] claude [claude-args]
 vigo [options] --attach <session>
 
 Options:
-  --port, -p <port>       Web server port (default: 3000)
+  --port, -p <port>       Web server port (default: 3000, auto-selects if in use)
   --session, -s <name>    tmux session name (default: claude-code)
   --tunnel, -t <type>     Auto-start tunnel: ngrok, cloudflared, none (default: none)
   --attach, -a <session>  Attach to existing tmux session
@@ -81,6 +81,11 @@ vigo claude --model sonnet
 
 # Attach to an existing tmux session
 vigo --attach myproject
+
+# Run multiple sessions (ports auto-selected)
+vigo -s project-a claude    # Gets port 3000
+vigo -s project-b claude    # Gets port 3001 (auto)
+vigo -s project-c claude    # Gets port 3002 (auto)
 ```
 
 ## How It Works
@@ -92,29 +97,48 @@ vigo --attach myproject
 5. (Optional) ngrok/cloudflared creates a public tunnel for remote access
 
 ```
-┌─────────────────────────────────────────────────────┐
-│  vigo - Claude Code Web Terminal                    │
-├─────────────────────────────────────────────────────┤
-│  tmux session:  claude-code                         │
-│  Local server:  http://localhost:3000               │
-│  Tunnel:        https://abc123.ngrok.io             │
-│                                                     │
-│  Access URL:                                        │
-│  https://abc123.ngrok.io/t/a1b2c3d4...             │
-└─────────────────────────────────────────────────────┘
+┌────────────────────────────────────────┐
+│  vigo - Claude Code Web Terminal       │
+├────────────────────────────────────────┤
+│  Session:  claude-code                 │
+│  Local:    http://localhost:3000       │
+│  Tunnel:   https://abc123.ngrok.io     │
+│  Password: Xk7mNp                      │
+└────────────────────────────────────────┘
+
+Access URL:
+  https://abc123.ngrok.io/t/a1b2c3d4...
 ```
 
 ## Security
 
-- A **random 64-character token** is generated on each run
-- The token is required in the URL path (`/t/<token>`)
-- Without the token, access is denied (403 Forbidden)
-- The token is printed to your console - share it carefully!
+vigo uses two layers of authentication:
+
+1. **URL Token** - A random 32-character token in the URL path (`/t/<token>`)
+2. **Password** - A 6-character alphanumeric password shown on startup
+
+When you open the access URL, you'll be prompted to enter the password before the terminal is accessible.
+
+**Security features:**
+- Token required in URL (403 Forbidden without it)
+- Password required before terminal access
+- Password uses unambiguous characters (no 0/O, 1/l/I)
+- HTTPS via ngrok (encrypted in transit)
 
 **Recommendations:**
 - Use HTTPS (ngrok provides this automatically)
-- Don't share your access URL publicly
+- Don't share your access URL or password publicly
 - Stop the server when not in use (`Ctrl+C`)
+
+## Auto Port Selection
+
+If the default port (3000) or your specified port is already in use, vigo automatically finds the next available port:
+
+```
+⚠ Port 3000 in use, using port 3001 instead
+```
+
+This allows running multiple vigo sessions simultaneously without manual port management.
 
 ## Session Persistence
 
@@ -146,6 +170,20 @@ Make sure Claude Code CLI is installed and in your PATH:
 ```bash
 # Check if claude is available
 which claude
+```
+
+### "posix_spawnp failed" error
+
+This can happen if node-pty's spawn-helper isn't executable. Fix with:
+
+```bash
+chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+```
+
+Or reinstall dependencies:
+
+```bash
+rm -rf node_modules && npm install
 ```
 
 ### ngrok authentication error
