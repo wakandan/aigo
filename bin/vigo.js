@@ -13,6 +13,10 @@ function printBanner(info) {
   const accessUrl = info.tunnelUrl 
     ? `${info.tunnelUrl}/t/${info.token}`
     : `${info.localUrl}/t/${info.token}`;
+  
+  const lockStr = info.lockTimeout > 0 ? `${info.lockTimeout}min` : 'off';
+  const exitStr = info.exitTimeout > 0 ? `${info.exitTimeout}min` : 'off';
+  const timeoutStr = `lock:${lockStr} exit:${exitStr}`;
 
   console.log('');
   console.log('┌────────────────────────────────────────┐');
@@ -24,6 +28,7 @@ function printBanner(info) {
     console.log(`│  Tunnel:   ${info.tunnelUrl.padEnd(27)}│`);
   }
   console.log(`│  Password: ${info.password.padEnd(27)}│`);
+  console.log(`│  Timeout:  ${timeoutStr.padEnd(27)}│`);
   console.log('└────────────────────────────────────────┘');
   console.log('');
   console.log('Access URL:');
@@ -42,12 +47,15 @@ Usage:
   vigo [options] --attach <session>
 
 Options:
-  --port, -p <port>       Web server port (default: 3000)
-  --session, -s <name>    tmux session name (default: claude-code)
-  --tunnel, -t <type>     Auto-start tunnel: ngrok, cloudflared, none (default: none)
-  --attach, -a <session>  Attach to existing tmux session (don't start claude)
-  --help, -h              Show this help message
-  --version, -v           Show version
+  --port, -p <port>         Web server port (default: 3000, auto-selects if busy)
+  --session, -s <name>      tmux session name (default: claude-code)
+  --tunnel, -t <type>       Auto-start tunnel: ngrok, cloudflared, none (default: none)
+  --attach, -a <session>    Attach to existing tmux session (don't start claude)
+  --password, -P <pass>     Custom password (default: auto-generated 6-char)
+  --timeout, -T <mins>      Lock screen after inactivity (default: 15, 0=disabled)
+  --exit-timeout, -E <mins> Exit session after inactivity (default: 30, 0=disabled)
+  --help, -h                Show this help message
+  --version, -v             Show version
 
 Examples:
   vigo claude                           Start claude in tmux + web server
@@ -55,6 +63,8 @@ Examples:
   vigo -p 8080 -s myproject claude      Custom port and session
   vigo claude --model sonnet            Pass args to claude
   vigo --attach myproject               Attach to existing session
+  vigo -P mypass123 claude              Custom password
+  vigo -T 30 -E 60 claude               30min lock, 60min exit timeout
 `);
 }
 
@@ -102,14 +112,22 @@ async function main() {
   // Generate secure token (16 bytes = 32 hex chars, short enough for easy copying)
   const token = crypto.randomBytes(16).toString('hex');
   
-  // Generate 6-char alphanumeric password
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'; // no ambiguous chars
-  let password = '';
-  const randomBytes = crypto.randomBytes(6);
-  for (let i = 0; i < 6; i++) {
-    password += chars[randomBytes[i] % chars.length];
+  // Use custom password or generate 6-char alphanumeric password
+  let password;
+  if (vigoArgs.password) {
+    password = vigoArgs.password;
+  } else {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'; // no ambiguous chars
+    password = '';
+    const randomBytes = crypto.randomBytes(6);
+    for (let i = 0; i < 6; i++) {
+      password += chars[randomBytes[i] % chars.length];
+    }
   }
-
+  
+  // Timeout settings (in minutes)
+  const lockTimeout = vigoArgs.timeout !== null ? vigoArgs.timeout : 15;    // Lock screen after X mins
+  const exitTimeout = vigoArgs.exitTimeout !== null ? vigoArgs.exitTimeout : 30; // Exit after Y mins
   
   // Handle --attach mode
   if (vigoArgs.attach) {
@@ -135,7 +153,14 @@ async function main() {
   
   // Start web server
   console.log(`✓ Starting web server on port ${port}...`);
-  const server = await startServer({ port, token, password, session: actualSession });
+  const server = await startServer({ 
+    port, 
+    token, 
+    password, 
+    session: actualSession,
+    lockTimeout,
+    exitTimeout
+  });
   
   // Start tunnel if requested
   let tunnelUrl = null;
@@ -166,7 +191,9 @@ async function main() {
     localUrl: `http://localhost:${port}`,
     tunnelUrl,
     token,
-    password
+    password,
+    lockTimeout,
+    exitTimeout
   });
   
   // Keep process alive

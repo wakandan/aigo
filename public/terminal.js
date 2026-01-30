@@ -42,6 +42,7 @@
     const passwordInput = document.getElementById('password-input');
     const authBtn = document.getElementById('auth-btn');
     const authError = document.getElementById('auth-error');
+    const authTitle = authOverlay.querySelector('.auth-title');
     
     // Terminal setup
     const terminal = new Terminal({
@@ -106,8 +107,157 @@
     let reconnectTimer = null;
     let authenticated = false;
     let savedPassword = null;
+    let isLocked = false;
     const MAX_RECONNECT_ATTEMPTS = 10;
     const RECONNECT_DELAY = 2000;
+    
+    // Timeout config (received from server)
+    let lockTimeout = 15;  // minutes, 0 = disabled
+    let exitTimeout = 30;  // minutes, 0 = disabled
+    
+    // Activity tracking
+    let lastActivityTime = Date.now();
+    let lockCheckTimer = null;
+    let activityPingTimer = null;
+    
+    // Browser notifications
+    let notificationsEnabled = false;
+    let lastNotificationTime = 0;
+    const NOTIFICATION_COOLDOWN = 30000; // 30 seconds between notifications
+    
+    // Patterns that indicate Claude is waiting for input or finished
+    const idlePatterns = [
+      />\s*$/,                          // Shell prompt
+      /\$\s*$/,                         // Bash prompt
+      /claude>\s*$/i,                   // Claude prompt
+      /waiting for input/i,
+      /press enter to continue/i,
+      /\[Y\/n\]/i,                      // Confirmation prompt
+      /completed successfully/i,
+      /finished/i,
+      /done\./i
+    ];
+    
+    // Update activity timestamp
+    function updateActivity() {
+      lastActivityTime = Date.now();
+      
+      // If locked, don't auto-unlock (need password)
+      // But do send activity to server
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
+        ws.send(JSON.stringify({ type: 'activity' }));
+      }
+    }
+    
+    // Check for lock timeout
+    function startLockChecker() {
+      if (lockCheckTimer) clearInterval(lockCheckTimer);
+      if (lockTimeout <= 0) return;
+      
+      lockCheckTimer = setInterval(() => {
+        if (!authenticated || isLocked) return;
+        
+        const inactiveMinutes = (Date.now() - lastActivityTime) / 1000 / 60;
+        if (inactiveMinutes >= lockTimeout) {
+          lockSession();
+        }
+      }, 10000); // Check every 10 seconds
+    }
+    
+    // Lock the session (show password prompt)
+    function lockSession() {
+      if (isLocked) return;
+      isLocked = true;
+      authTitle.textContent = 'Session Locked';
+      showAuth();
+      setStatus('disconnected', 'Locked');
+    }
+    
+    // Unlock the session
+    function unlockSession() {
+      isLocked = false;
+      authTitle.textContent = 'Enter Password';
+      hideAuth();
+      setStatus('connected', 'Connected');
+      terminal.focus();
+      updateActivity();
+    }
+    
+    // Track user interactions
+    function setupActivityTracking() {
+      const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll'];
+      events.forEach(event => {
+        document.addEventListener(event, () => {
+          if (!isLocked && authenticated) {
+            updateActivity();
+          }
+          // Request notification permission on first interaction
+          requestNotificationPermission();
+        }, { passive: true, once: event === 'keydown' || event === 'mousedown' });
+      });
+    }
+    
+    // Request notification permission
+    function requestNotificationPermission() {
+      if (!('Notification' in window)) return;
+      if (Notification.permission === 'granted') {
+        notificationsEnabled = true;
+        return;
+      }
+      if (Notification.permission !== 'denied') {
+        Notification.requestPermission().then(permission => {
+          notificationsEnabled = permission === 'granted';
+        });
+      }
+    }
+    
+    // Show browser notification
+    function showNotification(title, body) {
+      if (!notificationsEnabled) return;
+      if (document.visibilityState === 'visible') return; // Don't notify if tab is active
+      
+      const now = Date.now();
+      if (now - lastNotificationTime < NOTIFICATION_COOLDOWN) return;
+      lastNotificationTime = now;
+      
+      try {
+        const notification = new Notification(title, {
+          body: body,
+          icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">▸</text></svg>',
+          tag: 'vigo-notification',
+          requireInteraction: false
+        });
+        
+        notification.onclick = () => {
+          window.focus();
+          notification.close();
+        };
+        
+        // Auto-close after 5 seconds
+        setTimeout(() => notification.close(), 5000);
+      } catch (e) {
+        console.warn('Failed to show notification:', e);
+      }
+    }
+    
+    // Check terminal output for idle patterns
+    let outputBuffer = '';
+    function checkForIdlePatterns(data) {
+      // Add to buffer (keep last 500 chars)
+      outputBuffer += data;
+      if (outputBuffer.length > 500) {
+        outputBuffer = outputBuffer.slice(-500);
+      }
+      
+      // Check patterns
+      for (const pattern of idlePatterns) {
+        if (pattern.test(outputBuffer)) {
+          showNotification('vigo', 'Claude Code is waiting for input');
+          outputBuffer = ''; // Reset to avoid repeated notifications
+          return;
+        }
+      }
+    }
     
     function showAuth() {
       authOverlay.classList.add('visible');
@@ -122,21 +272,29 @@
     
     function submitPassword() {
       const pwd = passwordInput.value.trim();
-      if (pwd.length !== 6) {
-        authError.textContent = 'Password must be 6 characters';
+      if (pwd.length === 0) {
+        authError.textContent = 'Password required';
         return;
       }
       authError.textContent = '';
-      savedPassword = pwd;
       
-      // Send auth message with terminal dimensions
-      const dimensions = fitAddon ? fitAddon.proposeDimensions() : { cols: 80, rows: 24 };
-      ws.send(JSON.stringify({
-        type: 'auth',
-        password: pwd,
-        cols: dimensions?.cols || 80,
-        rows: dimensions?.rows || 24
-      }));
+      if (isLocked) {
+        // Re-auth for unlock
+        ws.send(JSON.stringify({
+          type: 're-auth',
+          password: pwd
+        }));
+      } else {
+        // Initial auth
+        savedPassword = pwd;
+        const dimensions = fitAddon ? fitAddon.proposeDimensions() : { cols: 80, rows: 24 };
+        ws.send(JSON.stringify({
+          type: 'auth',
+          password: pwd,
+          cols: dimensions?.cols || 80,
+          rows: dimensions?.rows || 24
+        }));
+      }
     }
     
     // Auth button and enter key
@@ -160,6 +318,47 @@
       }
     }
     
+    function showSessionExpired() {
+      hideAuth();
+      showOverlay(false);
+      
+      // Create expired overlay
+      const expiredDiv = document.createElement('div');
+      expiredDiv.id = 'expired-overlay';
+      expiredDiv.innerHTML = `
+        <div class="expired-box">
+          <div class="expired-icon">⏱</div>
+          <div class="expired-title">Session Expired</div>
+          <div class="expired-message">The session was closed due to inactivity.</div>
+          <button onclick="window.close()">Close Window</button>
+        </div>
+      `;
+      expiredDiv.style.cssText = `
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: #0a0a0f; display: flex; justify-content: center;
+        align-items: center; z-index: 300;
+      `;
+      const box = expiredDiv.querySelector('.expired-box');
+      box.style.cssText = `
+        background: #12121a; border: 1px solid #1a1a25; border-radius: 8px;
+        padding: 40px; text-align: center;
+      `;
+      const icon = expiredDiv.querySelector('.expired-icon');
+      icon.style.cssText = 'font-size: 48px; margin-bottom: 16px;';
+      const title = expiredDiv.querySelector('.expired-title');
+      title.style.cssText = 'color: #ff5555; font-size: 20px; font-weight: 600; margin-bottom: 12px;';
+      const msg = expiredDiv.querySelector('.expired-message');
+      msg.style.cssText = 'color: #888; margin-bottom: 24px;';
+      const btn = expiredDiv.querySelector('button');
+      btn.style.cssText = `
+        padding: 12px 32px; background: #1a1a25; color: #e0e0e0;
+        border: 1px solid #2a2a35; border-radius: 4px; cursor: pointer;
+        font-family: inherit; font-size: 14px;
+      `;
+      
+      document.body.appendChild(expiredDiv);
+    }
+    
     function connect() {
       // Build WebSocket URL
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -181,7 +380,6 @@
         setStatus('connecting', 'Authenticating...');
         showOverlay(false);
         reconnectAttempts = 0;
-        // Don't send resize yet - wait for auth
       };
       
       ws.onmessage = (event) => {
@@ -193,8 +391,7 @@
             const msg = JSON.parse(data);
             
             if (msg.type === 'auth_required') {
-              // Show password prompt (or auto-submit if we have saved password)
-              if (savedPassword) {
+              if (savedPassword && !isLocked) {
                 const dimensions = fitAddon ? fitAddon.proposeDimensions() : { cols: 80, rows: 24 };
                 ws.send(JSON.stringify({
                   type: 'auth',
@@ -203,24 +400,47 @@
                   rows: dimensions?.rows || 24
                 }));
               } else {
+                authTitle.textContent = 'Enter Password';
                 showAuth();
               }
               return;
             }
             
             if (msg.type === 'auth_success') {
-              authenticated = true;
-              hideAuth();
-              setStatus('connected', 'Connected');
-              terminal.focus();
+              // Get config if provided
+              if (msg.config) {
+                lockTimeout = msg.config.lockTimeout || 15;
+                exitTimeout = msg.config.exitTimeout || 30;
+              }
+              
+              if (isLocked) {
+                // Unlock successful
+                unlockSession();
+              } else {
+                // Initial auth successful
+                authenticated = true;
+                hideAuth();
+                setStatus('connected', 'Connected');
+                terminal.focus();
+                updateActivity();
+                startLockChecker();
+                setupActivityTracking();
+              }
               return;
             }
             
             if (msg.type === 'auth_failed') {
               authError.textContent = 'Invalid password';
-              savedPassword = null;
+              if (!isLocked) {
+                savedPassword = null;
+              }
               passwordInput.value = '';
               passwordInput.focus();
+              return;
+            }
+            
+            if (msg.type === 'session_expired') {
+              showSessionExpired();
               return;
             }
           } catch {
@@ -230,16 +450,23 @@
         
         // Write terminal data
         terminal.write(data);
+        
+        // Check for idle patterns (for notifications)
+        checkForIdlePatterns(data);
       };
       
       ws.onclose = (event) => {
         console.log('WebSocket closed:', event.code, event.reason);
         setStatus('disconnected', 'Disconnected');
         authenticated = false;
+        isLocked = false;
         hideAuth();
         
+        if (lockCheckTimer) clearInterval(lockCheckTimer);
+        
         if (event.code !== 1000) {
-          // Abnormal close, try to reconnect
+          // Notify user of unexpected disconnect
+          showNotification('vigo', 'Connection lost. Attempting to reconnect...');
           scheduleReconnect();
         } else {
           showOverlay(true, 'Session ended.', true);
@@ -270,7 +497,7 @@
     }
     
     function sendResize() {
-      if (ws && ws.readyState === WebSocket.OPEN && fitAddon) {
+      if (ws && ws.readyState === WebSocket.OPEN && fitAddon && authenticated && !isLocked) {
         const dimensions = fitAddon.proposeDimensions();
         if (dimensions) {
           ws.send(JSON.stringify({
@@ -284,7 +511,8 @@
     
     // Handle terminal input
     terminal.onData((data) => {
-      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated && !isLocked) {
+        updateActivity();
         ws.send(data);
       }
     });
@@ -303,7 +531,7 @@
     
     // Handle terminal resize
     terminal.onResize(({ cols, rows }) => {
-      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated && !isLocked) {
         ws.send(JSON.stringify({ type: 'resize', cols, rows }));
       }
     });
@@ -328,6 +556,12 @@
         if (!ws || ws.readyState !== WebSocket.OPEN) {
           reconnectAttempts = 0;
           connect();
+        } else if (authenticated && !isLocked) {
+          // Check if we should be locked
+          const inactiveMinutes = (Date.now() - lastActivityTime) / 1000 / 60;
+          if (lockTimeout > 0 && inactiveMinutes >= lockTimeout) {
+            lockSession();
+          }
         }
       }
     });
@@ -335,7 +569,6 @@
     // Mobile keyboard handling
     if (terminal.textarea) {
       terminal.textarea.addEventListener('focus', () => {
-        // Scroll terminal into view on mobile when keyboard appears
         setTimeout(() => {
           terminalEl.scrollIntoView({ behavior: 'smooth', block: 'end' });
         }, 300);
@@ -353,7 +586,16 @@
         reconnectAttempts = 0;
         if (ws) ws.close();
         connect();
-      }
+      },
+      lock: lockSession,
+      getActivity: () => ({
+        lastActivityTime,
+        inactiveMinutes: (Date.now() - lastActivityTime) / 1000 / 60,
+        lockTimeout,
+        exitTimeout,
+        isLocked,
+        authenticated
+      })
     };
   }
 })();

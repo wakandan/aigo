@@ -56,12 +56,15 @@ vigo [options] claude [claude-args]
 vigo [options] --attach <session>
 
 Options:
-  --port, -p <port>       Web server port (default: 3000, auto-selects if in use)
-  --session, -s <name>    tmux session name (default: claude-code)
-  --tunnel, -t <type>     Auto-start tunnel: ngrok, cloudflared, none (default: none)
-  --attach, -a <session>  Attach to existing tmux session
-  --help, -h              Show help
-  --version, -v           Show version
+  --port, -p <port>         Web server port (default: 3000, auto-selects if busy)
+  --session, -s <name>      tmux session name (default: claude-code)
+  --tunnel, -t <type>       Auto-start tunnel: ngrok, cloudflared, none (default: none)
+  --attach, -a <session>    Attach to existing tmux session
+  --password, -P <pass>     Custom password (default: auto-generated 6-char)
+  --timeout, -T <mins>      Lock screen after inactivity (default: 15, 0=disabled)
+  --exit-timeout, -E <mins> Exit session after inactivity (default: 30, 0=disabled)
+  --help, -h                Show help
+  --version, -v             Show version
 ```
 
 ### Examples
@@ -86,6 +89,15 @@ vigo --attach myproject
 vigo -s project-a claude    # Gets port 3000
 vigo -s project-b claude    # Gets port 3001 (auto)
 vigo -s project-c claude    # Gets port 3002 (auto)
+
+# Custom password
+vigo -P mypass123 claude
+
+# Longer timeout for long-running sessions
+vigo -T 30 -E 60 claude     # 30min lock, 60min exit
+
+# Disable timeouts entirely
+vigo -T 0 -E 0 claude
 ```
 
 ## How It Works
@@ -104,6 +116,7 @@ vigo -s project-c claude    # Gets port 3002 (auto)
 │  Local:    http://localhost:3000       │
 │  Tunnel:   https://abc123.ngrok.io     │
 │  Password: Xk7mNp                      │
+│  Timeout:  lock:15min exit:30min       │
 └────────────────────────────────────────┘
 
 Access URL:
@@ -112,23 +125,49 @@ Access URL:
 
 ## Security
 
-vigo uses two layers of authentication:
+vigo uses multiple layers of security:
 
 1. **URL Token** - A random 32-character token in the URL path (`/t/<token>`)
-2. **Password** - A 6-character alphanumeric password shown on startup
-
-When you open the access URL, you'll be prompted to enter the password before the terminal is accessible.
+2. **Password** - A 6-character alphanumeric password (or custom password via `-P`)
+3. **Session Lock** - Screen locks after 15 minutes of inactivity (configurable)
+4. **Auto Exit** - Session terminates after 30 minutes of total inactivity (configurable)
 
 **Security features:**
 - Token required in URL (403 Forbidden without it)
 - Password required before terminal access
 - Password uses unambiguous characters (no 0/O, 1/l/I)
+- Lock screen requires re-entering password after inactivity
+- Session auto-terminates and kills tmux after extended inactivity
 - HTTPS via ngrok (encrypted in transit)
 
 **Recommendations:**
 - Use HTTPS (ngrok provides this automatically)
 - Don't share your access URL or password publicly
-- Stop the server when not in use (`Ctrl+C`)
+- Use strong custom passwords for sensitive sessions
+- Keep default timeouts enabled for security
+
+## Session Timeouts
+
+vigo has two timeout mechanisms for long-running sessions:
+
+### Lock Timeout (default: 15 minutes)
+After 15 minutes of no interaction (mouse movement, typing, etc.), the session locks and requires password re-entry. The WebSocket connection stays open, so you don't lose any terminal state.
+
+### Exit Timeout (default: 30 minutes)
+After 30 minutes of total inactivity (no user login or interaction), the session completely terminates:
+- The tmux session is killed
+- Claude Code is stopped
+- The server exits
+
+Disable with `-T 0 -E 0` if you need unattended long-running sessions.
+
+## Browser Notifications
+
+vigo can send browser notifications when:
+- Claude Code is waiting for input
+- The WebSocket connection is lost
+
+Notifications are only sent when the browser tab is not active. Allow notifications when prompted for the best experience.
 
 ## Auto Port Selection
 
