@@ -256,32 +256,65 @@ This allows running multiple vigo sessions simultaneously without manual port ma
 
 ## Exiting and Cleanup
 
+vigo provides different exit behaviors depending on how you terminate the session:
+
+### Exit Behavior Summary
+
+| Action | tmux Session | Server | Web Clients |
+|--------|-------------|--------|-------------|
+| **Web Exit button** | Killed | Stopped | Shows "Session Ended" |
+| **Console Ctrl+C** | **Persists** | Stopped | Disconnected |
+| **Inactivity timeout** | Killed | Stopped | Shows "Session Expired" |
+
 ### Full Cleanup (from web interface)
+
 Click the **Exit** button in the top-right corner of the web interface to:
-- Kill the tmux session
-- Stop the AI assistant (Claude/Cursor)
-- Shut down the vigo server
+1. Show a confirmation dialog
+2. Kill the PTY process
+3. Kill the tmux session
+4. Close all WebSocket connections
+5. Shut down the vigo server
+6. Exit the process
 
-A confirmation dialog will appear before cleanup. This is useful when you're done with a session and want to free all resources.
+**Result:** Everything is cleaned up - tmux session, server, and process all terminate. The web client shows a "Session Ended" message.
 
-### Session Persistence (Ctrl+C on server)
+This is useful when you're completely done with a session and want to free all resources.
+
+### Session Persistence (Ctrl+C on console)
 
 When you press `Ctrl+C` on the terminal running vigo:
-- The web server stops
-- The tunnel closes
-- **The tmux session keeps running!**
+1. The web server stops
+2. The tunnel closes (if running)
+3. **The tmux session keeps running!**
+4. Connected web clients are disconnected
+
+**Result:** Server stops but the tmux session persists. This is useful when you want to temporarily stop web access but keep the AI session alive.
 
 Re-attach later:
 
 ```bash
-# Via vigo
+# Via vigo (starts new web server for existing session)
 vigo --attach claude-code
 vigo --attach cursor-agent
 
-# Or directly with tmux
+# Or directly with tmux (local terminal only)
 tmux attach -t claude-code
 tmux attach -t cursor-agent
 ```
+
+### Inactivity Timeout Exit
+
+When the exit timeout is reached (default: 30 minutes of inactivity):
+1. Server detects no user activity for the configured duration
+2. Kills the tmux session
+3. Notifies all connected clients with "Session Expired" message
+4. Closes all WebSocket connections
+5. Shuts down the server
+6. Exits the process
+
+**Result:** Full cleanup, similar to web exit. Web clients see a "Session Expired" overlay.
+
+Disable with `--exit-timeout 0` or `-E 0` if you need unattended long-running sessions.
 
 ## Troubleshooting
 
