@@ -49,6 +49,7 @@
     const exitConfirm = document.getElementById('exit-confirm');
     const mobileControls = document.getElementById('mobile-controls');
     const mobileToggleBtn = document.getElementById('mobile-mode-toggle');
+    const mobileEnterBtn = document.getElementById('mobile-enter-btn');
     const mobileStopBtn = document.getElementById('mobile-stop-btn');
     const mobileExitBtn = document.getElementById('mobile-exit-btn');
     
@@ -418,6 +419,17 @@
         ws.send('\x1b[Z');
         updateActivity();
         mobileButtonFeedback(mobileToggleBtn);
+        terminal.focus();
+      }
+    });
+    
+    // Mobile enter button handler (sends Enter key)
+    mobileEnterBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated && !isLocked) {
+        // Send Enter key (carriage return)
+        ws.send('\r');
+        updateActivity();
+        mobileButtonFeedback(mobileEnterBtn);
         terminal.focus();
       }
     });

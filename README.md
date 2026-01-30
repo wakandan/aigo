@@ -232,6 +232,7 @@ When accessing vigo from a mobile device (phone or tablet), control buttons appe
 | Button | Action | Description |
 |--------|--------|-------------|
 | **Mode** | `Shift+Tab` | Toggle between chat/edit modes in Claude Code or switch modes in Cursor Agent |
+| **Enter** | `Enter` | Send Enter key to confirm prompts or submit input |
 | **Stop** | `Ctrl+C` | Interrupt the current operation (stop running commands or cancel AI responses) |
 | **Exit** | Cleanup | Shows confirmation dialog, then kills tmux session and stops the server |
 
