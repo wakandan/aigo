@@ -13,15 +13,14 @@ npm install
 # Install globally (optional)
 npm link
 
-# Start Claude Code with web access
+# Start Claude Code with web access (ngrok tunnel enabled by default)
 vigo claude
 
-# Or start Cursor Agent with web access
+# Or start Cursor Agent
 vigo cursor
 
-# With ngrok tunnel for remote access
-vigo --tunnel ngrok claude
-vigo --tunnel ngrok cursor
+# Local only (no tunnel)
+vigo --tunnel none claude
 ```
 
 ## Requirements
@@ -30,7 +29,7 @@ vigo --tunnel ngrok cursor
 - **tmux** installed and in PATH
 - **Claude Code CLI** installed (`claude` command) - for Claude Code support
 - **Cursor Agent CLI** installed (`agent` command) - for Cursor support
-- **ngrok** or **cloudflared** (optional, for tunneling)
+- **ngrok** (required for default remote access) - sign up at [ngrok.com](https://ngrok.com)
 
 ### Installing tmux
 
@@ -45,6 +44,18 @@ sudo apt install tmux
 sudo pacman -S tmux
 ```
 
+### Installing ngrok
+
+```bash
+# macOS
+brew install ngrok
+
+# Or download from https://ngrok.com/download
+
+# Then authenticate (required)
+ngrok config add-authtoken YOUR_TOKEN
+```
+
 ### Installing Cursor Agent CLI
 
 ```bash
@@ -56,15 +67,6 @@ agent login
 
 # Or use API key for headless/automation
 export CURSOR_API_KEY=your_api_key_here
-```
-
-### Installing ngrok (optional)
-
-```bash
-# macOS
-brew install ngrok
-
-# Or download from https://ngrok.com/download
 ```
 
 ## Usage
@@ -82,7 +84,7 @@ Tools:
 Options:
   --port, -p <port>         Web server port (default: 3000, auto-selects if busy)
   --session, -s <name>      tmux session name (default: claude-code or cursor-agent)
-  --tunnel, -t <type>       Auto-start tunnel: ngrok, cloudflared, none (default: none)
+  --tunnel, -t <type>       Tunnel: ngrok, cloudflared, none (default: ngrok)
   --attach, -a <session>    Attach to existing tmux session
   --password, -P <pass>     Custom password (default: auto-generated 6-char)
   --timeout, -T <mins>      Lock screen after inactivity (default: 15, 0=disabled)
@@ -94,15 +96,15 @@ Options:
 ### Examples
 
 ```bash
-# Claude Code Examples
-vigo claude                           # Start Claude in tmux + web server
-vigo --tunnel ngrok claude            # With ngrok tunnel
+# Claude Code Examples (ngrok tunnel by default)
+vigo claude                           # Start Claude with ngrok tunnel
+vigo --tunnel none claude             # Local only (no tunnel)
 vigo -p 8080 -s myproject claude      # Custom port and session
 vigo claude --model sonnet            # Pass args to Claude
 
 # Cursor Agent Examples
-vigo cursor                           # Start Cursor Agent in tmux + web server
-vigo --tunnel ngrok cursor            # With ngrok tunnel
+vigo cursor                           # Start Cursor Agent with ngrok tunnel
+vigo --tunnel cloudflared cursor      # Use cloudflared instead of ngrok
 vigo -p 8080 -s myproject cursor      # Custom port and session
 vigo cursor --model gpt-5             # Pass args to Cursor Agent
 
@@ -117,13 +119,38 @@ vigo -s project-a claude              # Gets port 3000
 vigo -s project-b cursor              # Gets port 3001 (auto)
 ```
 
+## Configuration
+
+All defaults can be customized by editing `lib/config.js`:
+
+```javascript
+export const config = {
+  // Server Settings
+  defaultPort: 3000,
+  defaultTunnel: 'ngrok',        // 'ngrok', 'cloudflared', or 'none'
+  
+  // Session Timeouts (minutes, 0 = disabled)
+  lockTimeout: 15,               // Lock screen after inactivity
+  exitTimeout: 30,               // Exit session after inactivity
+  
+  // Tool Settings
+  defaultTool: 'claude',         // 'claude' or 'cursor'
+  
+  // Security Settings
+  passwordLength: 6,
+  tokenBytes: 16,                // URL token length (hex = 2x chars)
+  
+  // ... more options
+};
+```
+
 ## How It Works
 
 1. **vigo** creates a tmux session and runs `claude` or `agent` inside it
 2. A local web server starts, serving an xterm.js terminal
 3. The server attaches to the tmux session via node-pty
 4. Your browser connects via WebSocket for real-time terminal streaming
-5. (Optional) ngrok/cloudflared creates a public tunnel for remote access
+5. ngrok creates a public HTTPS tunnel for remote access (default)
 
 ```
 ┌────────────────────────────────────────┐

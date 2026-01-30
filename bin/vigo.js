@@ -6,23 +6,10 @@ import { isAgentInstalled, checkAgentAuth } from '../lib/cursor.js';
 import { startServer } from '../lib/server.js';
 import { startTunnel } from '../lib/tunnel.js';
 import { findAvailablePort } from '../lib/port.js';
+import { config } from '../lib/config.js';
 import crypto from 'crypto';
 
-const VERSION = '1.1.0';
-
-// Tool configurations
-const TOOLS = {
-  claude: {
-    name: 'Claude Code',
-    command: 'claude',
-    defaultSession: 'claude-code'
-  },
-  cursor: {
-    name: 'Cursor Agent',
-    command: 'agent',
-    defaultSession: 'cursor-agent'
-  }
-};
+const VERSION = '1.2.0';
 
 function printBanner(info) {
   const accessUrl = info.tunnelUrl 
@@ -71,20 +58,20 @@ Tools:
   cursor, agent             Use Cursor Agent CLI
 
 Options:
-  --port, -p <port>         Web server port (default: 3000, auto-selects if busy)
+  --port, -p <port>         Web server port (default: ${config.defaultPort}, auto-selects if busy)
   --session, -s <name>      tmux session name (default: claude-code or cursor-agent)
-  --tunnel, -t <type>       Auto-start tunnel: ngrok, cloudflared, none (default: none)
+  --tunnel, -t <type>       Tunnel: ngrok, cloudflared, none (default: ${config.defaultTunnel})
   --attach, -a <session>    Attach to existing tmux session (don't start new)
-  --password, -P <pass>     Custom password (default: auto-generated 6-char)
-  --timeout, -T <mins>      Lock screen after inactivity (default: 15, 0=disabled)
-  --exit-timeout, -E <mins> Exit session after inactivity (default: 30, 0=disabled)
+  --password, -P <pass>     Custom password (default: auto-generated ${config.passwordLength}-char)
+  --timeout, -T <mins>      Lock screen after inactivity (default: ${config.lockTimeout}, 0=disabled)
+  --exit-timeout, -E <mins> Exit session after inactivity (default: ${config.exitTimeout}, 0=disabled)
   --help, -h                Show this help message
   --version, -v             Show version
 
 Examples:
-  vigo claude                           Start Claude Code in tmux + web server
-  vigo cursor                           Start Cursor Agent in tmux + web server
-  vigo --tunnel ngrok claude            With ngrok tunnel
+  vigo claude                           Start Claude Code with ngrok tunnel
+  vigo cursor                           Start Cursor Agent with ngrok tunnel
+  vigo --tunnel none claude             Local only (no tunnel)
   vigo -p 8080 -s myproject cursor      Custom port and session
   vigo claude --model sonnet            Pass args to Claude
   vigo cursor --model gpt-5             Pass args to Cursor Agent
@@ -118,9 +105,9 @@ async function main() {
     process.exit(1);
   }
   
-  // Determine which tool to use
-  const activeTool = tool || 'claude'; // Default to claude for backward compatibility
-  const toolConfig = TOOLS[activeTool];
+  // Determine which tool to use (from config default)
+  const activeTool = tool || config.defaultTool;
+  const toolConfig = config.tools[activeTool];
   
   // Check if the tool CLI is installed (for non-attach mode)
   if (!vigoArgs.attach && activeTool === 'cursor') {
@@ -149,8 +136,8 @@ async function main() {
   }
   
   const sessionName = vigoArgs.session || toolConfig.defaultSession;
-  const requestedPort = vigoArgs.port || 3000;
-  const tunnelType = vigoArgs.tunnel || 'none';
+  const requestedPort = vigoArgs.port || config.defaultPort;
+  const tunnelType = vigoArgs.tunnel || config.defaultTunnel;
   
   // Find available port
   let port;
@@ -164,25 +151,24 @@ async function main() {
     process.exit(1);
   }
   
-  // Generate secure token (16 bytes = 32 hex chars, short enough for easy copying)
-  const token = crypto.randomBytes(16).toString('hex');
+  // Generate secure token
+  const token = crypto.randomBytes(config.tokenBytes).toString('hex');
   
-  // Use custom password or generate 6-char alphanumeric password
+  // Use custom password or generate password from config
   let password;
   if (vigoArgs.password) {
     password = vigoArgs.password;
   } else {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'; // no ambiguous chars
     password = '';
-    const randomBytes = crypto.randomBytes(6);
-    for (let i = 0; i < 6; i++) {
-      password += chars[randomBytes[i] % chars.length];
+    const randomBytes = crypto.randomBytes(config.passwordLength);
+    for (let i = 0; i < config.passwordLength; i++) {
+      password += config.passwordChars[randomBytes[i] % config.passwordChars.length];
     }
   }
   
-  // Timeout settings (in minutes)
-  const lockTimeout = vigoArgs.timeout !== null ? vigoArgs.timeout : 15;    // Lock screen after X mins
-  const exitTimeout = vigoArgs.exitTimeout !== null ? vigoArgs.exitTimeout : 30; // Exit after Y mins
+  // Timeout settings (in minutes) - use config defaults
+  const lockTimeout = vigoArgs.timeout !== null ? vigoArgs.timeout : config.lockTimeout;
+  const exitTimeout = vigoArgs.exitTimeout !== null ? vigoArgs.exitTimeout : config.exitTimeout;
   
   // Handle --attach mode
   if (vigoArgs.attach) {
@@ -217,7 +203,7 @@ async function main() {
     exitTimeout
   });
   
-  // Start tunnel if requested
+  // Start tunnel if requested (ngrok is now default)
   let tunnelUrl = null;
   if (tunnelType !== 'none') {
     console.log(`✓ Starting ${tunnelType} tunnel...`);
