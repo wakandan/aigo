@@ -394,7 +394,77 @@
       
       #terminal-container {
         padding: 2px;
+        padding-bottom: 60px; /* Space for mobile toggle button */
       }
+    }
+    
+    /* Mobile control buttons container */
+    #mobile-controls {
+      display: none;
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      gap: 10px;
+      z-index: 50;
+    }
+    
+    /* Show mobile controls only on mobile/touch devices */
+    @media (max-width: 768px), (pointer: coarse) {
+      #mobile-controls.visible {
+        display: flex;
+      }
+    }
+    
+    /* Mobile control button base styles */
+    .mobile-btn {
+      padding: 12px 20px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      white-space: nowrap;
+    }
+    
+    /* Switch Mode button */
+    #mobile-mode-toggle {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+    
+    #mobile-mode-toggle:hover,
+    #mobile-mode-toggle:active {
+      background: var(--accent);
+      color: var(--bg-primary);
+    }
+    
+    /* Stop button (Ctrl+C) */
+    #mobile-stop-btn {
+      color: #ffaa00;
+      border-color: #ffaa00;
+    }
+    
+    #mobile-stop-btn:hover,
+    #mobile-stop-btn:active {
+      background: #ffaa00;
+      color: var(--bg-primary);
+    }
+    
+    /* Exit button */
+    #mobile-exit-btn {
+      color: #ff5555;
+      border-color: #ff5555;
+    }
+    
+    #mobile-exit-btn:hover,
+    #mobile-exit-btn:active {
+      background: #ff5555;
+      color: white;
     }
   </style>
 </head>
@@ -442,6 +512,13 @@
           <button id="exit-confirm">Exit &amp; Cleanup</button>
         </div>
       </div>
+    </div>
+    
+    <!-- Mobile control buttons -->
+    <div id="mobile-controls">
+      <button id="mobile-mode-toggle" class="mobile-btn" title="Switch mode (Shift+Tab)">Mode</button>
+      <button id="mobile-stop-btn" class="mobile-btn" title="Stop (Ctrl+C)">Stop</button>
+      <button id="mobile-exit-btn" class="mobile-btn" title="Exit session">Exit</button>
     </div>
   </div>
   

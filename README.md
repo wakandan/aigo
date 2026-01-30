@@ -225,6 +225,24 @@ vigo can send browser notifications when:
 
 Notifications are only sent when the browser tab is not active. Allow notifications when prompted for the best experience.
 
+## Mobile Controls
+
+When accessing vigo from a mobile device (phone or tablet), control buttons appear at the bottom of the screen:
+
+| Button | Action | Description |
+|--------|--------|-------------|
+| **Mode** | `Shift+Tab` | Toggle between chat/edit modes in Claude Code or switch modes in Cursor Agent |
+| **Stop** | `Ctrl+C` | Interrupt the current operation (stop running commands or cancel AI responses) |
+| **Exit** | Cleanup | Shows confirmation dialog, then kills tmux session and stops the server |
+
+These buttons are useful because mobile keyboards don't easily support modifier key combinations like Ctrl+C or Shift+Tab.
+
+The buttons are automatically shown based on:
+- Touch screen capability
+- Mobile user agent detection
+- Screen width (768px or less)
+- Coarse pointer media query (touch screens)
+
 ## Auto Port Selection
 
 If the default port (3000) or your specified port is already in use, vigo automatically finds the next available port:

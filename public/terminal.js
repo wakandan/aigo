@@ -47,6 +47,10 @@
     const exitOverlay = document.getElementById('exit-overlay');
     const exitCancel = document.getElementById('exit-cancel');
     const exitConfirm = document.getElementById('exit-confirm');
+    const mobileControls = document.getElementById('mobile-controls');
+    const mobileToggleBtn = document.getElementById('mobile-mode-toggle');
+    const mobileStopBtn = document.getElementById('mobile-stop-btn');
+    const mobileExitBtn = document.getElementById('mobile-exit-btn');
     
     // Terminal setup
     const terminal = new Terminal({
@@ -129,6 +133,32 @@
     let lastNotificationTime = 0;
     const NOTIFICATION_COOLDOWN = 30000; // 30 seconds between notifications
     
+    // Mobile device detection
+    function isMobileDevice() {
+      // Check for touch capability
+      const hasTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+      // Check for mobile user agent
+      const mobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+      // Check screen width
+      const smallScreen = window.innerWidth <= 768;
+      // Consider coarse pointer (touch screens)
+      const coarsePointer = window.matchMedia('(pointer: coarse)').matches;
+      
+      return (hasTouch && (mobileUA || smallScreen)) || coarsePointer;
+    }
+    
+    // Show/hide mobile control buttons
+    function updateMobileControlsVisibility() {
+      if (isMobileDevice() && authenticated && !isLocked) {
+        mobileControls.classList.add('visible');
+      } else {
+        mobileControls.classList.remove('visible');
+      }
+    }
+    
+    // Alias for backward compatibility
+    const updateMobileToggleVisibility = updateMobileControlsVisibility;
+    
     // Patterns that indicate Claude is waiting for input or finished
     const idlePatterns = [
       />\s*$/,                          // Shell prompt
@@ -175,6 +205,7 @@
       authTitle.textContent = 'Session Locked';
       showAuth();
       setStatus('disconnected', 'Locked');
+      updateMobileToggleVisibility();
     }
     
     // Unlock the session
@@ -185,6 +216,7 @@
       setStatus('connected', 'Connected');
       terminal.focus();
       updateActivity();
+      updateMobileToggleVisibility();
     }
     
     // Track user interactions
@@ -370,6 +402,45 @@
     exitCancel.addEventListener('click', hideExitConfirm);
     exitConfirm.addEventListener('click', requestCleanup);
     
+    // Helper for mobile button visual feedback
+    function mobileButtonFeedback(btn) {
+      btn.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        btn.style.transform = '';
+      }, 100);
+    }
+    
+    // Mobile mode toggle button handler (sends Shift+Tab)
+    mobileToggleBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated && !isLocked) {
+        // Send Shift+Tab escape sequence: ESC [ Z (reverse tab / backtab)
+        // This is the standard escape sequence for Shift+Tab
+        ws.send('\x1b[Z');
+        updateActivity();
+        mobileButtonFeedback(mobileToggleBtn);
+        terminal.focus();
+      }
+    });
+    
+    // Mobile stop button handler (sends Ctrl+C)
+    mobileStopBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated && !isLocked) {
+        // Send Ctrl+C (ASCII code 3, ETX - End of Text)
+        ws.send('\x03');
+        updateActivity();
+        mobileButtonFeedback(mobileStopBtn);
+        terminal.focus();
+      }
+    });
+    
+    // Mobile exit button handler (shows confirmation dialog)
+    mobileExitBtn.addEventListener('click', () => {
+      if (authenticated && !isLocked) {
+        mobileButtonFeedback(mobileExitBtn);
+        showExitConfirm();
+      }
+    });
+    
     // ESC to close exit confirm
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && exitOverlay.classList.contains('visible')) {
@@ -499,6 +570,7 @@
                 updateActivity();
                 startLockChecker();
                 setupActivityTracking();
+                updateMobileToggleVisibility();
               }
               return;
             }
@@ -540,6 +612,7 @@
         authenticated = false;
         isLocked = false;
         hideAuth();
+        updateMobileToggleVisibility();
         
         if (lockCheckTimer) clearInterval(lockCheckTimer);
         
@@ -605,6 +678,7 @@
           fitAddon.fit();
         }
         sendResize();
+        updateMobileToggleVisibility();
       }, 100);
     });
     
