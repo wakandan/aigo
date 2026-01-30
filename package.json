@@ -1,0 +1,26 @@
+{
+  "name": "vigo",
+  "version": "1.0.0",
+  "description": "Stream Claude Code to the web - run Claude remotely from any device",
+  "type": "module",
+  "bin": {
+    "vigo": "./bin/vigo.js"
+  },
+  "scripts": {
+    "start": "node bin/vigo.js"
+  },
+  "keywords": [
+    "claude",
+    "terminal",
+    "web",
+    "tmux",
+    "remote"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.0",
+    "ws": "^8.18.0",
+    "node-pty": "^1.0.0"
+  }
+}
