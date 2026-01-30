@@ -9,40 +9,26 @@ import crypto from 'crypto';
 const VERSION = '1.0.0';
 
 function printBanner(info) {
-  const lines = [
-    '',
-    '┌─────────────────────────────────────────────────────┐',
-    '│  vigo - Claude Code Web Terminal                    │',
-    '├─────────────────────────────────────────────────────┤',
-    `│  tmux session:  ${info.session.padEnd(35)}│`,
-    `│  Local server:  ${info.localUrl.padEnd(35)}│`,
-  ];
-  
-  if (info.tunnelUrl) {
-    lines.push(`│  Tunnel:        ${info.tunnelUrl.padEnd(35)}│`);
-  }
-  
-  lines.push('│                                                     │');
-  lines.push('│  Access URL:                                        │');
-  
   const accessUrl = info.tunnelUrl 
     ? `${info.tunnelUrl}/t/${info.token}`
     : `${info.localUrl}/t/${info.token}`;
-  
-  // Split long URLs across lines if needed
-  if (accessUrl.length <= 51) {
-    lines.push(`│  ${accessUrl.padEnd(51)}│`);
-  } else {
-    lines.push(`│  ${accessUrl.substring(0, 51)}│`);
-    lines.push(`│  ${accessUrl.substring(51).padEnd(51)}│`);
+
+  console.log('');
+  console.log('┌────────────────────────────────────────┐');
+  console.log('│  vigo - Claude Code Web Terminal       │');
+  console.log('├────────────────────────────────────────┤');
+  console.log(`│  Session: ${info.session.padEnd(28)}│`);
+  console.log(`│  Local:   ${info.localUrl.padEnd(28)}│`);
+  if (info.tunnelUrl) {
+    console.log(`│  Tunnel:  ${info.tunnelUrl.padEnd(28)}│`);
   }
-  
-  lines.push('└─────────────────────────────────────────────────────┘');
-  lines.push('');
-  lines.push('Press Ctrl+C to stop server (tmux session will persist)');
-  lines.push('');
-  
-  console.log(lines.join('\n'));
+  console.log('└────────────────────────────────────────┘');
+  console.log('');
+  console.log('Access URL:');
+  console.log(`  ${accessUrl}`);
+  console.log('');
+  console.log('Press Ctrl+C to stop (tmux session persists)');
+  console.log('');
 }
 
 function printHelp() {
@@ -99,8 +85,8 @@ async function main() {
   const port = vigoArgs.port || 3000;
   const tunnelType = vigoArgs.tunnel || 'none';
   
-  // Generate secure token
-  const token = crypto.randomBytes(32).toString('hex');
+  // Generate secure token (16 bytes = 32 hex chars, short enough for easy copying)
+  const token = crypto.randomBytes(16).toString('hex');
   
   // Handle --attach mode
   if (vigoArgs.attach) {
