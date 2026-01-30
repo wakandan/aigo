@@ -7,7 +7,8 @@
     "vigo": "./bin/vigo.js"
   },
   "scripts": {
-    "start": "node bin/vigo.js"
+    "start": "node bin/vigo.js",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper 2>/dev/null || true"
   },
   "keywords": [
     "claude",
