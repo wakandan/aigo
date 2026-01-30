@@ -4,6 +4,7 @@ import { parseArgs } from '../lib/cli.js';
 import { isTmuxInstalled, hasSession, createSession } from '../lib/tmux.js';
 import { startServer } from '../lib/server.js';
 import { startTunnel } from '../lib/tunnel.js';
+import { findAvailablePort } from '../lib/port.js';
 import crypto from 'crypto';
 
 const VERSION = '1.0.0';
@@ -83,8 +84,20 @@ async function main() {
   }
   
   const sessionName = vigoArgs.session || 'claude-code';
-  const port = vigoArgs.port || 3000;
+  const requestedPort = vigoArgs.port || 3000;
   const tunnelType = vigoArgs.tunnel || 'none';
+  
+  // Find available port
+  let port;
+  try {
+    port = await findAvailablePort(requestedPort);
+    if (port !== requestedPort) {
+      console.log(`⚠ Port ${requestedPort} in use, using port ${port} instead`);
+    }
+  } catch (err) {
+    console.error(`Error: ${err.message}`);
+    process.exit(1);
+  }
   
   // Generate secure token (16 bytes = 32 hex chars, short enough for easy copying)
   const token = crypto.randomBytes(16).toString('hex');
