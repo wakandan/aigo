@@ -274,12 +274,24 @@ When accessing aigo from a mobile device (phone or tablet), control buttons appe
 
 | Button | Action | Description |
 |--------|--------|-------------|
+| **History** | View Buffer | Opens a fullscreen modal showing the terminal scrollback buffer (useful when TUI scrolling doesn't work on mobile) |
 | **Mode** | `Shift+Tab` | Toggle between chat/edit modes in Claude Code or switch modes in Cursor Agent |
 | **Enter** | `Enter` | Send Enter key to confirm prompts or submit input |
 | **Stop** | `Ctrl+C` | Interrupt the current operation (stop running commands or cancel AI responses) |
 | **Exit** | Cleanup | Shows confirmation dialog, then kills tmux session and stops the server |
 
 These buttons are useful because mobile keyboards don't easily support modifier key combinations like Ctrl+C or Shift+Tab.
+
+### History Button
+
+The **History** button is particularly useful on mobile devices where terminal scrolling often doesn't work properly with TUI applications like Claude Code or Cursor Agent. When pressed:
+
+1. Opens a fullscreen modal overlay
+2. Captures the entire terminal scrollback buffer from tmux
+3. Displays the content in a scrollable view with ANSI codes stripped for readability
+4. Press **Close** or the **ESC** key to return to the terminal
+
+This provides an alternative way to review previous AI responses and conversation history without relying on terminal scrolling.
 
 The buttons are automatically shown based on:
 - Touch screen capability

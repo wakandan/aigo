@@ -52,6 +52,12 @@
     const mobileEnterBtn = document.getElementById('mobile-enter-btn');
     const mobileStopBtn = document.getElementById('mobile-stop-btn');
     const mobileExitBtn = document.getElementById('mobile-exit-btn');
+    const mobileHistoryBtn = document.getElementById('mobile-history-btn');
+    const historyOverlay = document.getElementById('history-overlay');
+    const historyCloseBtn = document.getElementById('history-close-btn');
+    const historyContent = historyOverlay.querySelector('.history-content');
+    const historyLoading = historyOverlay.querySelector('.history-loading');
+    const historyText = historyOverlay.querySelector('.history-text');
     
     // Terminal setup
     const terminal = new Terminal({
@@ -453,10 +459,70 @@
       }
     });
     
-    // ESC to close exit confirm
+    // Strip ANSI escape codes from text for clean display
+    function stripAnsiCodes(text) {
+      // Remove ANSI escape sequences (colors, cursor movement, etc.)
+      return text.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
+                 .replace(/\x1b\][^\x07]*\x07/g, '')  // OSC sequences
+                 .replace(/\x1b[PX^_].*?\x1b\\/g, '') // DCS, SOS, PM, APC sequences
+                 .replace(/\x1b./g, '');              // Other escape sequences
+    }
+    
+    // Show history modal
+    function showHistoryModal() {
+      historyOverlay.classList.add('visible');
+      historyLoading.style.display = 'flex';
+      historyText.style.display = 'none';
+      historyText.textContent = '';
+      
+      // Request history from server
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
+        ws.send(JSON.stringify({ type: 'capture_history' }));
+      }
+    }
+    
+    // Hide history modal
+    function hideHistoryModal() {
+      historyOverlay.classList.remove('visible');
+      terminal.focus();
+    }
+    
+    // Display history data in the modal
+    function displayHistoryData(data) {
+      historyLoading.style.display = 'none';
+      historyText.style.display = 'block';
+      // Strip ANSI codes for clean, readable text
+      historyText.textContent = stripAnsiCodes(data);
+      // Scroll to bottom to show most recent content
+      historyContent.scrollTop = historyContent.scrollHeight;
+    }
+    
+    // Display history error
+    function displayHistoryError(error) {
+      historyLoading.style.display = 'none';
+      historyText.style.display = 'block';
+      historyText.textContent = `Error: ${error}`;
+    }
+    
+    // Mobile history button handler
+    mobileHistoryBtn.addEventListener('click', () => {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated && !isLocked) {
+        mobileButtonFeedback(mobileHistoryBtn);
+        showHistoryModal();
+      }
+    });
+    
+    // History close button handler
+    historyCloseBtn.addEventListener('click', hideHistoryModal);
+    
+    // ESC to close exit confirm or history
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && exitOverlay.classList.contains('visible')) {
-        hideExitConfirm();
+      if (e.key === 'Escape') {
+        if (historyOverlay.classList.contains('visible')) {
+          hideHistoryModal();
+        } else if (exitOverlay.classList.contains('visible')) {
+          hideExitConfirm();
+        }
       }
     });
     
@@ -604,6 +670,16 @@
             
             if (msg.type === 'cleanup_complete') {
               showCleanupComplete();
+              return;
+            }
+            
+            if (msg.type === 'history_data') {
+              displayHistoryData(msg.data);
+              return;
+            }
+            
+            if (msg.type === 'history_error') {
+              displayHistoryError(msg.error);
               return;
             }
           } catch {
