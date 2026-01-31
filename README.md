@@ -523,10 +523,11 @@ npx nodemon bin/aigo.js claude
 Bump the minor version and publish to npm:
 
 ```bash
-make publish-minor
+make publish-minor   # bump minor (e.g. 1.0.1 → 1.1.0), then publish
+make publish-patch   # bump patch (e.g. 1.0.1 → 1.0.2), then publish
 ```
 
-This runs `npm version minor` (updates `package.json` and creates a git commit/tag) then `npm publish`.
+Each runs `npm version minor` or `npm version patch` (updates `package.json` and creates a git commit/tag) then `npm publish`.
 
 ## License
 
