@@ -407,6 +407,36 @@ Sign up at [ngrok.com](https://ngrok.com) and authenticate:
 ngrok config add-authtoken YOUR_TOKEN
 ```
 
+### "ngrok already running" / simultaneous session error
+
+Free ngrok accounts are limited to 1 simultaneous tunnel. If you see this error, it means an ngrok process from a previous session is still running.
+
+vigo will detect this and show you the command to kill it:
+
+```
+Error: An ngrok process is already running.
+Free ngrok accounts only allow 1 simultaneous tunnel.
+
+To kill the existing ngrok process, run:
+  kill 12345
+
+Or to run without a tunnel:
+  vigo --tunnel none cursor
+```
+
+You can also find and kill ngrok manually:
+
+```bash
+# Find ngrok processes
+pgrep -f "ngrok http"
+
+# Kill by PID
+kill <pid>
+
+# Or kill all ngrok processes
+pkill -f "ngrok http"
+```
+
 ### WebSocket connection fails
 
 - Check that the server is running

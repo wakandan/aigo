@@ -4,7 +4,7 @@ import { parseArgs } from '../lib/cli.js';
 import { isTmuxInstalled, hasSession, createSession } from '../lib/tmux.js';
 import { isAgentInstalled, checkAgentAuth } from '../lib/cursor.js';
 import { startServer } from '../lib/server.js';
-import { startTunnel } from '../lib/tunnel.js';
+import { startTunnel, checkNgrokRunning } from '../lib/tunnel.js';
 import { findAvailablePort } from '../lib/port.js';
 import { config } from '../lib/config.js';
 import crypto from 'crypto';
@@ -205,21 +205,34 @@ async function main() {
   
   // Start tunnel if requested (ngrok is now default)
   let tunnelUrl = null;
+  let tunnel = null;
   if (tunnelType !== 'none') {
+    // Check for existing ngrok process before starting
+    if (tunnelType === 'ngrok') {
+      const ngrokStatus = checkNgrokRunning();
+      if (ngrokStatus.running) {
+        console.error('');
+        console.error('Error: An ngrok process is already running.');
+        console.error('Free ngrok accounts only allow 1 simultaneous tunnel.');
+        console.error('');
+        console.error('To kill the existing ngrok process, run:');
+        if (process.platform === 'win32') {
+          console.error(`  taskkill /F /PID ${ngrokStatus.pids.join(' /PID ')}`);
+        } else {
+          console.error(`  kill ${ngrokStatus.pids.join(' ')}`);
+        }
+        console.error('');
+        console.error('Or to run without a tunnel:');
+        console.error('  vigo --tunnel none cursor');
+        console.error('');
+        process.exit(1);
+      }
+    }
+    
     console.log(`✓ Starting ${tunnelType} tunnel...`);
     try {
-      const tunnel = await startTunnel(tunnelType, port);
+      tunnel = await startTunnel(tunnelType, port);
       tunnelUrl = tunnel.url;
-      
-      // Cleanup tunnel on exit
-      process.on('SIGINT', () => {
-        tunnel.kill();
-        process.exit(0);
-      });
-      process.on('SIGTERM', () => {
-        tunnel.kill();
-        process.exit(0);
-      });
     } catch (err) {
       console.error(`Warning: Failed to start ${tunnelType} tunnel: ${err.message}`);
       console.error('Continuing without tunnel...');
@@ -238,12 +251,26 @@ async function main() {
     tool: activeTool
   });
   
-  // Keep process alive
+  // Keep process alive and handle cleanup
   process.on('SIGINT', () => {
     console.log('\nShutting down server...');
+    
+    // Kill tunnel if running
+    if (tunnel) {
+      tunnel.kill();
+    }
+    
     console.log(`tmux session '${actualSession}' is still running.`);
     console.log(`Re-attach with: vigo --attach ${actualSession}`);
     console.log(`Or directly: tmux attach -t ${actualSession}`);
+    server.close();
+    process.exit(0);
+  });
+  
+  process.on('SIGTERM', () => {
+    if (tunnel) {
+      tunnel.kill();
+    }
     server.close();
     process.exit(0);
   });
