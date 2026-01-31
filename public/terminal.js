@@ -14,13 +14,6 @@
   }
   
   function init() {
-    // Initialize viewport height CSS variable early
-    const initialViewportHeight = window.visualViewport?.height || window.innerHeight;
-    document.documentElement.style.setProperty(
-      '--visual-viewport-height', 
-      `${initialViewportHeight}px`
-    );
-    
     // Extract token from URL path: /t/:token
     const pathParts = window.location.pathname.split('/');
     const tokenIndex = pathParts.indexOf('t') + 1;
@@ -688,19 +681,11 @@
       }
     });
     
-    // Handle window resize (works alongside Visual Viewport API)
+    // Handle window resize
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        // Update CSS variable for fallback browsers without Visual Viewport API
-        if (!window.visualViewport) {
-          document.documentElement.style.setProperty(
-            '--visual-viewport-height', 
-            `${window.innerHeight}px`
-          );
-        }
-        
         if (fitAddon) {
           fitAddon.fit();
         }
@@ -723,42 +708,103 @@
       connect();
     });
     
-    // Improved touch scrolling for terminal
-    (function setupTouchScrolling() {
-      const terminalContainer = document.getElementById('terminal-container');
-      let touchStartY = 0;
-      let touchStartX = 0;
-      
-      // Allow touch scrolling in terminal viewport
-      terminalContainer.addEventListener('touchstart', (e) => {
-        touchStartY = e.touches[0].clientY;
-        touchStartX = e.touches[0].clientX;
-      }, { passive: true });
-      
-      terminalContainer.addEventListener('touchmove', (e) => {
-        const touch = e.touches[0];
-        const deltaY = touchStartY - touch.clientY;
-        const deltaX = touchStartX - touch.clientX;
-        
-        // Find xterm viewport for scrolling
-        const viewport = terminalContainer.querySelector('.xterm-viewport');
-        if (viewport) {
-          // Check if mostly vertical scroll
-          if (Math.abs(deltaY) > Math.abs(deltaX)) {
-            // Let viewport handle the scroll naturally
-            // Don't prevent default to allow native scrolling
-          }
-        }
-      }, { passive: true });
-      
-      // Prevent pull-to-refresh on the whole page but allow terminal scrolling
-      document.addEventListener('touchmove', (e) => {
-        // Only prevent if at top of page and pulling down
-        if (window.scrollY === 0 && !e.target.closest('#terminal-container')) {
-          // Don't prevent - let the browser handle it with overscroll-behavior CSS
-        }
-      }, { passive: true });
-    })();
+    // Scroll buttons - use tmux copy mode for scrolling
+    // (Cursor Agent uses alternate buffer which doesn't support xterm.js scrollback)
+    const scrollModeBtn = document.getElementById('scroll-mode-btn');
+    const scrollUpBtn = document.getElementById('scroll-up-btn');
+    const scrollDownBtn = document.getElementById('scroll-down-btn');
+    
+    // Send key sequence to terminal via WebSocket
+    function sendKeys(keys) {
+      if (ws && ws.readyState === WebSocket.OPEN && authenticated) {
+        ws.send(JSON.stringify({ type: 'input', data: keys }));
+      }
+    }
+    
+    // Enter tmux copy mode: Escape first (to exit cursor-agent input), then Ctrl+b [
+    scrollModeBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // Send Escape first to exit any input mode, then Ctrl+b [ for tmux copy mode
+      sendKeys('\x1b'); // Escape
+      setTimeout(() => {
+        sendKeys('\x02['); // Ctrl+b [
+        console.log('Sent: Escape + tmux copy mode (Ctrl+b [)');
+      }, 100);
+    });
+    
+    scrollModeBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      sendKeys('\x1b'); // Escape
+      setTimeout(() => {
+        sendKeys('\x02[');
+        console.log('Sent: Escape + tmux copy mode (Ctrl+b [)');
+      }, 100);
+    }, { passive: false });
+    
+    // Scroll up: send Up arrow key (Cursor Agent may interpret as navigate up)
+    scrollUpBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // First send Escape to exit any input mode, then Up arrow
+      sendKeys('\x1b'); // Escape
+      setTimeout(() => {
+        sendKeys('\x1b[A'); // Up arrow
+        console.log('Sent: Escape + Up arrow');
+      }, 50);
+    });
+    
+    // Scroll down: send Down arrow key
+    scrollDownBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      // First send Escape to exit any input mode, then Down arrow
+      sendKeys('\x1b'); // Escape
+      setTimeout(() => {
+        sendKeys('\x1b[B'); // Down arrow
+        console.log('Sent: Escape + Down arrow');
+      }, 50);
+    });
+    
+    // Long press for continuous Page Up/Down
+    let scrollInterval = null;
+    
+    function startContinuousKey(key) {
+      scrollInterval = setInterval(() => {
+        sendKeys(key);
+      }, 150);
+    }
+    
+    function stopContinuousKey() {
+      if (scrollInterval) {
+        clearInterval(scrollInterval);
+        scrollInterval = null;
+      }
+    }
+    
+    // Touch events - send Escape + arrow keys
+    scrollUpBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      sendKeys('\x1b'); // Escape first
+      setTimeout(() => {
+        sendKeys('\x1b[A'); // Up arrow
+        startContinuousKey('\x1b[A');
+      }, 50);
+    }, { passive: false });
+    
+    scrollDownBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      sendKeys('\x1b'); // Escape first
+      setTimeout(() => {
+        sendKeys('\x1b[B'); // Down arrow
+        startContinuousKey('\x1b[B');
+      }, 50);
+    }, { passive: false });
+    
+    scrollUpBtn.addEventListener('touchend', stopContinuousKey);
+    scrollDownBtn.addEventListener('touchend', stopContinuousKey);
+    scrollUpBtn.addEventListener('touchcancel', stopContinuousKey);
+    scrollDownBtn.addEventListener('touchcancel', stopContinuousKey);
     
     // Handle visibility change - reconnect when tab becomes visible
     document.addEventListener('visibilitychange', () => {
@@ -776,98 +822,12 @@
       }
     });
     
-    // Mobile keyboard handling with Visual Viewport API
-    function handleVisualViewport() {
-      if (!window.visualViewport) return;
-      
-      const viewport = window.visualViewport;
-      let isKeyboardVisible = false;
-      let initialHeight = viewport.height;
-      
-      function updateViewportHeight() {
-        // Set CSS custom property for accurate viewport height
-        document.documentElement.style.setProperty(
-          '--visual-viewport-height', 
-          `${viewport.height}px`
-        );
-        
-        // Detect keyboard visibility (keyboard takes significant screen space)
-        const heightDiff = initialHeight - viewport.height;
-        const keyboardThreshold = 100; // pixels
-        const wasKeyboardVisible = isKeyboardVisible;
-        isKeyboardVisible = heightDiff > keyboardThreshold;
-        
-        // Toggle keyboard class on body
-        if (isKeyboardVisible) {
-          document.body.classList.add('keyboard-visible');
-        } else {
-          document.body.classList.remove('keyboard-visible');
-        }
-        
-        // Refit terminal when keyboard state changes
-        if (wasKeyboardVisible !== isKeyboardVisible) {
-          if (fitAddon) {
-            setTimeout(() => {
-              fitAddon.fit();
-              sendResize();
-            }, 50);
-          }
-        }
-      }
-      
-      function handleViewportResize() {
-        updateViewportHeight();
-        
-        // Refit terminal on viewport resize
-        if (fitAddon) {
-          fitAddon.fit();
-        }
-      }
-      
-      // Reset initial height on orientation change
-      function handleOrientationChange() {
-        setTimeout(() => {
-          initialHeight = viewport.height;
-          updateViewportHeight();
-        }, 100);
-      }
-      
-      viewport.addEventListener('resize', handleViewportResize);
-      viewport.addEventListener('scroll', () => {
-        // Prevent the viewport from scrolling when keyboard appears
-        window.scrollTo(0, 0);
-      });
-      
-      // Handle orientation changes
-      window.addEventListener('orientationchange', handleOrientationChange);
-      
-      // Initial setup
-      updateViewportHeight();
-    }
-    
-    // Initialize Visual Viewport handling
-    handleVisualViewport();
-    
-    // Legacy keyboard handling fallback
+    // Mobile keyboard handling
     if (terminal.textarea) {
       terminal.textarea.addEventListener('focus', () => {
-        // Small delay to let keyboard animation complete
         setTimeout(() => {
-          if (fitAddon) {
-            fitAddon.fit();
-            sendResize();
-          }
+          terminalEl.scrollIntoView({ behavior: 'smooth', block: 'end' });
         }, 300);
-      });
-      
-      terminal.textarea.addEventListener('blur', () => {
-        // Refit when keyboard closes
-        setTimeout(() => {
-          if (fitAddon) {
-            fitAddon.fit();
-            sendResize();
-          }
-        }, 100);
       });
     }
     
