@@ -518,6 +518,16 @@ node bin/aigo.js cursor
 npx nodemon bin/aigo.js claude
 ```
 
+### Publishing
+
+Bump the minor version and publish to npm:
+
+```bash
+make publish-minor
+```
+
+This runs `npm version minor` (updates `package.json` and creates a git commit/tag) then `npm publish`.
+
 ## License
 
 MIT
