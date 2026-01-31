@@ -1,6 +1,6 @@
 {
   "name": "aigo",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Stream Claude Code to the web - run Claude remotely from any device",
   "type": "module",
   "bin": {
