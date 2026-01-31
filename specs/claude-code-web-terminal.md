@@ -2,11 +2,11 @@
 
 ## Overview
 
-**vigo** is a CLI tool that lets you run Claude Code remotely from any device. It wraps Claude in a tmux session and streams it to your browser via WebSocket.
+**aigo** is a CLI tool that lets you run Claude Code remotely from any device. It wraps Claude in a tmux session and streams it to your browser via WebSocket.
 
 ```bash
 # Start Claude Code accessible from anywhere
-vigo --tunnel ngrok claude --model sonnet
+aigo --tunnel ngrok claude --model sonnet
 
 # Output:
 # ✓ tmux session: claude-code
@@ -19,8 +19,8 @@ vigo --tunnel ngrok claude --model sonnet
 ## CLI Interface
 
 ```
-vigo [vigo-options] claude [claude-args]
-vigo [vigo-options] --attach <session>
+aigo [aigo-options] claude [claude-args]
+aigo [aigo-options] --attach <session>
 
 Vigo Options:
   --port, -p <port>       Web server port (default: 3000)
@@ -30,19 +30,19 @@ Vigo Options:
   --help, -h              Show help
 
 Examples:
-  vigo claude                           # Basic: start claude in tmux + web server
-  vigo --tunnel ngrok claude            # With ngrok tunnel
-  vigo -p 8080 -s myproject claude      # Custom port and session
-  vigo claude --model sonnet            # Pass args to claude
-  vigo --attach myproject               # Attach to existing session
+  aigo claude                           # Basic: start claude in tmux + web server
+  aigo --tunnel ngrok claude            # With ngrok tunnel
+  aigo -p 8080 -s myproject claude      # Custom port and session
+  aigo claude --model sonnet            # Pass args to claude
+  aigo --attach myproject               # Attach to existing session
 ```
 
 ## Architecture
 
 ```mermaid
 flowchart TB
-    subgraph cli [vigo CLI]
-        CLI[bin/vigo.js]
+    subgraph cli [aigo CLI]
+        CLI[bin/aigo.js]
         CLI --> TMUX_MGR[tmux manager]
         CLI --> SERVER[web server]
         CLI --> TUNNEL[tunnel manager]
@@ -78,10 +78,10 @@ flowchart TB
 ## Project Structure
 
 ```
-vigo/
+aigo/
 ├── package.json              # dependencies + bin entry
 ├── bin/
-│   └── vigo.js               # CLI entry point (#!/usr/bin/env node)
+│   └── aigo.js               # CLI entry point (#!/usr/bin/env node)
 ├── lib/
 │   ├── cli.js                # Argument parsing
 │   ├── tmux.js               # tmux session management
@@ -95,25 +95,25 @@ vigo/
 
 ## Implementation Details
 
-### 1. CLI Entry Point (bin/vigo.js)
+### 1. CLI Entry Point (bin/aigo.js)
 
 - Shebang for direct execution: `#!/usr/bin/env node`
-- Parse arguments, separating vigo args from claude args
+- Parse arguments, separating aigo args from claude args
 - Orchestrate: tmux → server → tunnel (if requested)
 - Handle graceful shutdown (Ctrl+C kills tunnel, keeps tmux alive)
 
 ### 2. Argument Parsing (lib/cli.js)
 
 ```javascript
-// vigo --port 8080 --tunnel ngrok claude --model sonnet --allowedTools Bash
+// aigo --port 8080 --tunnel ngrok claude --model sonnet --allowedTools Bash
 // 
 // Parsed as:
-// vigoArgs = { port: 8080, tunnel: 'ngrok', session: 'claude-code' }
+// aigoArgs = { port: 8080, tunnel: 'ngrok', session: 'claude-code' }
 // claudeArgs = ['--model', 'sonnet', '--allowedTools', 'Bash']
 ```
 
 - Split on `claude` keyword
-- Everything before = vigo options
+- Everything before = aigo options
 - Everything after = passed to claude CLI
 
 ### 3. tmux Manager (lib/tmux.js)
@@ -164,7 +164,7 @@ console.log(`Tunnel URL: ${tunnel.url}`);
 
 ## Token Security
 
-- Generated once per `vigo` invocation
+- Generated once per `aigo` invocation
 - 32 bytes from `crypto.randomBytes()` → 64 char hex
 - Embedded in URL path: `/t/<token>`
 - Required for both HTTP and WebSocket
@@ -176,12 +176,12 @@ console.log(`Tunnel URL: ${tunnel.url}`);
 # 1. Install globally (or use npx)
 npm install -g .
 
-# 2. Run vigo with Claude
-vigo --tunnel ngrok claude --model sonnet
+# 2. Run aigo with Claude
+aigo --tunnel ngrok claude --model sonnet
 
 # 3. Output shows access URL
 # ┌─────────────────────────────────────────────────┐
-# │  vigo - Claude Code Web Terminal                │
+# │  aigo - Claude Code Web Terminal                │
 # ├─────────────────────────────────────────────────┤
 # │  tmux session:  claude-code                     │
 # │  Local server:  http://localhost:3000           │
@@ -194,18 +194,18 @@ vigo --tunnel ngrok claude --model sonnet
 # 4. Open URL on phone/tablet - full Claude Code access!
 
 # 5. Ctrl+C stops server + tunnel, tmux session persists
-#    Re-attach later with: vigo --attach claude-code
+#    Re-attach later with: aigo --attach claude-code
 ```
 
 ## Dependencies
 
 ```json
 {
-  "name": "vigo",
+  "name": "aigo",
   "version": "1.0.0",
   "type": "module",
   "bin": {
-    "vigo": "./bin/vigo.js"
+    "aigo": "./bin/aigo.js"
   },
   "dependencies": {
     "express": "^4.21.0",
@@ -226,14 +226,14 @@ No build step. Frontend loads xterm.js from CDN.
 ### New CLI option
 
 ```bash
-vigo --tunnel relay claude    # Use self-hosted WebRTC relay
+aigo --tunnel relay claude    # Use self-hosted WebRTC relay
 ```
 
 ### Architecture
 
 ```mermaid
 sequenceDiagram
-    participant Local as vigo (local)
+    participant Local as aigo (local)
     participant Signal as Railway Signaling Server
     participant Browser as Mobile Browser
     
@@ -248,7 +248,7 @@ sequenceDiagram
 ### Components to add
 
 1. **Signaling server** (new repo, deploy to Railway)
-2. **WebRTC module** in vigo (`lib/webrtc.js`)
+2. **WebRTC module** in aigo (`lib/webrtc.js`)
 3. **Frontend WebRTC client** 
 
 ### Benefits

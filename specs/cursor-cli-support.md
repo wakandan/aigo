@@ -1,22 +1,22 @@
-# Cursor CLI Support for vigo
+# Cursor CLI Support for aigo
 
 ## Overview
 
-Add support for Cursor Agent CLI alongside Claude Code, allowing vigo to stream either tool to a browser via WebSocket. This enables users with Cursor subscriptions to access Cursor's AI features remotely.
+Add support for Cursor Agent CLI alongside Claude Code, allowing aigo to stream either tool to a browser via WebSocket. This enables users with Cursor subscriptions to access Cursor's AI features remotely.
 
 ## Architecture Comparison
 
 ```mermaid
 flowchart TB
     subgraph current [Current: Claude Code]
-        vigo1[vigo] --> tmux1[tmux session]
+        aigo1[aigo] --> tmux1[tmux session]
         tmux1 --> claude[claude CLI]
         claude --> ws1[WebSocket]
         ws1 --> browser1[Browser xterm.js]
     end
     
     subgraph new [New: Cursor Agent]
-        vigo2[vigo] --> tmux2[tmux session]
+        aigo2[aigo] --> tmux2[tmux session]
         tmux2 --> agent[agent CLI]
         agent --> ws2[WebSocket]
         ws2 --> browser2[Browser xterm.js]
@@ -95,10 +95,10 @@ export function getCursorAgentPath() {
 
 **For Cursor CLI:**
 
-1. **Browser login (recommended for interactive)**: User runs `agent login` before starting vigo
+1. **Browser login (recommended for interactive)**: User runs `agent login` before starting aigo
 2. **API key (for headless/automation)**: Set `CURSOR_API_KEY` environment variable
 
-vigo should:
+aigo should:
 
 - Check if authentication is configured before starting
 - Provide clear error messages if not authenticated
@@ -108,18 +108,18 @@ vigo should:
 
 ```bash
 # Start Claude Code (existing)
-vigo claude
+aigo claude
 
 # Start Cursor Agent (new)
-vigo cursor
+aigo cursor
 # or
-vigo agent
+aigo agent
 
 # With tunnel for remote access
-vigo --tunnel ngrok cursor
+aigo --tunnel ngrok cursor
 
 # Pass arguments to Cursor Agent
-vigo cursor --model gpt-5
+aigo cursor --model gpt-5
 ```
 
 ## Requirements Update
@@ -134,6 +134,6 @@ Add to README:
 
 1. [lib/cli.js](lib/cli.js) - Add cursor/agent command detection
 2. [lib/tmux.js](lib/tmux.js) - Generalize command execution
-3. [bin/vigo.js](bin/vigo.js) - Update startup logic for both tools
+3. [bin/aigo.js](bin/aigo.js) - Update startup logic for both tools
 4. [README.md](README.md) - Document Cursor support
 5. [lib/cursor.js](lib/cursor.js) - Cursor-specific utilities

@@ -1,5 +1,5 @@
 /**
- * vigo terminal client
+ * aigo terminal client
  * Connects to the WebSocket server and renders the terminal
  */
 
@@ -261,7 +261,7 @@
         const notification = new Notification(title, {
           body: body,
           icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">▸</text></svg>',
-          tag: 'vigo-notification',
+          tag: 'aigo-notification',
           requireInteraction: false
         });
         
@@ -289,7 +289,7 @@
       // Check patterns
       for (const pattern of idlePatterns) {
         if (pattern.test(outputBuffer)) {
-          showNotification('vigo', 'Claude Code is waiting for input');
+          showNotification('aigo', 'Claude Code is waiting for input');
           outputBuffer = ''; // Reset to avoid repeated notifications
           return;
         }
@@ -630,7 +630,7 @@
         
         if (event.code !== 1000) {
           // Notify user of unexpected disconnect
-          showNotification('vigo', 'Connection lost. Attempting to reconnect...');
+          showNotification('aigo', 'Connection lost. Attempting to reconnect...');
           scheduleReconnect();
         } else {
           showOverlay(true, 'Session ended.', true);
@@ -737,7 +737,7 @@
     connect();
     
     // Expose for debugging
-    window.vigoTerminal = {
+    window.aigoTerminal = {
       terminal,
       fitAddon,
       reconnect: () => {

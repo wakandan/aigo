@@ -21,7 +21,7 @@ function printBanner(info) {
   const timeoutStr = `lock:${lockStr} exit:${exitStr}`;
 
   const toolTitle = info.tool === 'cursor' ? 'Cursor Agent' : 'Claude Code';
-  const header = `vigo - ${toolTitle} Web Terminal`;
+  const header = `aigo - ${toolTitle} Web Terminal`;
 
   console.log('');
   console.log('┌────────────────────────────────────────┐');
@@ -45,13 +45,13 @@ function printBanner(info) {
 
 function printHelp() {
   console.log(`
-vigo v${VERSION} - Stream Claude Code or Cursor Agent to the web
+aigo v${VERSION} - Stream Claude Code or Cursor Agent to the web
 
 Usage:
-  vigo [options] claude [claude-args]
-  vigo [options] cursor [cursor-args]
-  vigo [options] agent [agent-args]
-  vigo [options] --attach <session>
+  aigo [options] claude [claude-args]
+  aigo [options] cursor [cursor-args]
+  aigo [options] agent [agent-args]
+  aigo [options] --attach <session>
 
 Tools:
   claude                    Use Claude Code CLI
@@ -69,28 +69,28 @@ Options:
   --version, -v             Show version
 
 Examples:
-  vigo claude                           Start Claude Code with ngrok tunnel
-  vigo cursor                           Start Cursor Agent with ngrok tunnel
-  vigo --tunnel none claude             Local only (no tunnel)
-  vigo -p 8080 -s myproject cursor      Custom port and session
-  vigo claude --model sonnet            Pass args to Claude
-  vigo cursor --model gpt-5             Pass args to Cursor Agent
-  vigo --attach myproject               Attach to existing session
-  vigo -P mypass123 cursor              Custom password
+  aigo claude                           Start Claude Code with ngrok tunnel
+  aigo cursor                           Start Cursor Agent with ngrok tunnel
+  aigo --tunnel none claude             Local only (no tunnel)
+  aigo -p 8080 -s myproject cursor      Custom port and session
+  aigo claude --model sonnet            Pass args to Claude
+  aigo cursor --model gpt-5             Pass args to Cursor Agent
+  aigo --attach myproject               Attach to existing session
+  aigo -P mypass123 cursor              Custom password
 `);
 }
 
 async function main() {
-  const { vigoArgs, toolArgs, tool } = parseArgs(process.argv.slice(2));
+  const { aigoArgs, toolArgs, tool } = parseArgs(process.argv.slice(2));
   
   // Handle help and version
-  if (vigoArgs.help) {
+  if (aigoArgs.help) {
     printHelp();
     process.exit(0);
   }
   
-  if (vigoArgs.version) {
-    console.log(`vigo v${VERSION}`);
+  if (aigoArgs.version) {
+    console.log(`aigo v${VERSION}`);
     process.exit(0);
   }
   
@@ -110,7 +110,7 @@ async function main() {
   const toolConfig = config.tools[activeTool];
   
   // Check if the tool CLI is installed (for non-attach mode)
-  if (!vigoArgs.attach && activeTool === 'cursor') {
+  if (!aigoArgs.attach && activeTool === 'cursor') {
     if (!isAgentInstalled()) {
       console.error('Error: Cursor Agent CLI is not installed or not in PATH');
       console.error('');
@@ -135,9 +135,9 @@ async function main() {
     }
   }
   
-  const sessionName = vigoArgs.session || toolConfig.defaultSession;
-  const requestedPort = vigoArgs.port || config.defaultPort;
-  const tunnelType = vigoArgs.tunnel || config.defaultTunnel;
+  const sessionName = aigoArgs.session || toolConfig.defaultSession;
+  const requestedPort = aigoArgs.port || config.defaultPort;
+  const tunnelType = aigoArgs.tunnel || config.defaultTunnel;
   
   // Find available port
   let port;
@@ -156,8 +156,8 @@ async function main() {
   
   // Use custom password or generate password from config
   let password;
-  if (vigoArgs.password) {
-    password = vigoArgs.password;
+  if (aigoArgs.password) {
+    password = aigoArgs.password;
   } else {
     password = '';
     const randomBytes = crypto.randomBytes(config.passwordLength);
@@ -167,12 +167,12 @@ async function main() {
   }
   
   // Timeout settings (in minutes) - use config defaults
-  const lockTimeout = vigoArgs.timeout !== null ? vigoArgs.timeout : config.lockTimeout;
-  const exitTimeout = vigoArgs.exitTimeout !== null ? vigoArgs.exitTimeout : config.exitTimeout;
+  const lockTimeout = aigoArgs.timeout !== null ? aigoArgs.timeout : config.lockTimeout;
+  const exitTimeout = aigoArgs.exitTimeout !== null ? aigoArgs.exitTimeout : config.exitTimeout;
   
   // Handle --attach mode
-  if (vigoArgs.attach) {
-    const attachSession = typeof vigoArgs.attach === 'string' ? vigoArgs.attach : sessionName;
+  if (aigoArgs.attach) {
+    const attachSession = typeof aigoArgs.attach === 'string' ? aigoArgs.attach : sessionName;
     if (!hasSession(attachSession)) {
       console.error(`Error: tmux session '${attachSession}' does not exist`);
       console.error(`Create it first with: tmux new-session -s ${attachSession}`);
@@ -190,7 +190,7 @@ async function main() {
     }
   }
   
-  const actualSession = vigoArgs.attach || sessionName;
+  const actualSession = aigoArgs.attach || sessionName;
   
   // Start web server
   console.log(`✓ Starting web server on port ${port}...`);
@@ -223,7 +223,7 @@ async function main() {
         }
         console.error('');
         console.error('Or to run without a tunnel:');
-        console.error('  vigo --tunnel none cursor');
+        console.error('  aigo --tunnel none cursor');
         console.error('');
         process.exit(1);
       }
@@ -261,7 +261,7 @@ async function main() {
     }
     
     console.log(`tmux session '${actualSession}' is still running.`);
-    console.log(`Re-attach with: vigo --attach ${actualSession}`);
+    console.log(`Re-attach with: aigo --attach ${actualSession}`);
     console.log(`Or directly: tmux attach -t ${actualSession}`);
     server.close();
     process.exit(0);

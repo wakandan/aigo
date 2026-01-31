@@ -1,10 +1,10 @@
 {
-  "name": "vigo",
-  "version": "1.0.0",
+  "name": "aigo",
+  "version": "1.0.1",
   "description": "Stream Claude Code to the web - run Claude remotely from any device",
   "type": "module",
   "bin": {
-    "vigo": "./bin/vigo.js"
+    "aigo": "./bin/vigo.js"
   },
   "scripts": {
     "start": "node bin/vigo.js",
@@ -17,7 +17,7 @@
     "tmux",
     "remote"
   ],
-  "author": "",
+  "author": "wakandan221",
   "license": "MIT",
   "dependencies": {
     "express": "^4.21.0",

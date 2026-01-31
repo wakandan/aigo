@@ -1,8 +1,8 @@
-# vigo
+# aigo
 
 Stream AI coding assistants to the web - run Claude Code or Cursor Agent remotely from any device.
 
-**vigo** wraps Claude Code or Cursor Agent in a tmux session and streams it to your browser via WebSocket, letting you access your AI coding sessions from your phone, tablet, or any browser.
+**aigo** wraps Claude Code or Cursor Agent in a tmux session and streams it to your browser via WebSocket, letting you access your AI coding sessions from your phone, tablet, or any browser.
 
 ## Quick Start
 
@@ -14,13 +14,13 @@ npm install
 npm link
 
 # Start Claude Code with web access (ngrok tunnel enabled by default)
-vigo claude
+aigo claude
 
 # Or start Cursor Agent
-vigo cursor
+aigo cursor
 
 # Local only (no tunnel)
-vigo --tunnel none claude
+aigo --tunnel none claude
 ```
 
 ## Requirements
@@ -29,7 +29,8 @@ vigo --tunnel none claude
 - **tmux** installed and in PATH
 - **Claude Code CLI** installed (`claude` command) - for Claude Code support
 - **Cursor Agent CLI** installed (`agent` command) - for Cursor support
-- **ngrok** (required for default remote access) - sign up at [ngrok.com](https://ngrok.com)
+- **ngrok** (default for remote access) - sign up at [ngrok.com](https://ngrok.com)
+- **cloudflared** (alternative to ngrok) - free, no signup required
 
 ### Installing tmux
 
@@ -56,6 +57,23 @@ brew install ngrok
 ngrok config add-authtoken YOUR_TOKEN
 ```
 
+### Installing cloudflared
+
+cloudflared is a free alternative to ngrok that doesn't require signup:
+
+```bash
+# macOS
+brew install cloudflared
+
+# Ubuntu/Debian
+curl -L https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb -o cloudflared.deb
+sudo dpkg -i cloudflared.deb
+
+# Or download from https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/
+```
+
+No authentication required for quick tunnels (trycloudflare.com).
+
 ### Installing Cursor Agent CLI
 
 ```bash
@@ -72,10 +90,10 @@ export CURSOR_API_KEY=your_api_key_here
 ## Usage
 
 ```
-vigo [options] claude [claude-args]
-vigo [options] cursor [cursor-args]
-vigo [options] agent [agent-args]
-vigo [options] --attach <session>
+aigo [options] claude [claude-args]
+aigo [options] cursor [cursor-args]
+aigo [options] agent [agent-args]
+aigo [options] --attach <session>
 
 Tools:
   claude                    Use Claude Code CLI
@@ -97,26 +115,26 @@ Options:
 
 ```bash
 # Claude Code Examples (ngrok tunnel by default)
-vigo claude                           # Start Claude with ngrok tunnel
-vigo --tunnel none claude             # Local only (no tunnel)
-vigo -p 8080 -s myproject claude      # Custom port and session
-vigo claude --model sonnet            # Pass args to Claude
+aigo claude                           # Start Claude with ngrok tunnel
+aigo --tunnel none claude             # Local only (no tunnel)
+aigo -p 8080 -s myproject claude      # Custom port and session
+aigo claude --model sonnet            # Pass args to Claude
 
 # Cursor Agent Examples
-vigo cursor                           # Start Cursor Agent with ngrok tunnel
-vigo --tunnel cloudflared cursor      # Use cloudflared instead of ngrok
-vigo -p 8080 -s myproject cursor      # Custom port and session
-vigo cursor --model gpt-5             # Pass args to Cursor Agent
+aigo cursor                           # Start Cursor Agent with ngrok tunnel
+aigo --tunnel cloudflared cursor      # Use cloudflared instead of ngrok
+aigo -p 8080 -s myproject cursor      # Custom port and session
+aigo cursor --model gpt-5             # Pass args to Cursor Agent
 
 # General Examples
-vigo --attach myproject               # Attach to existing tmux session
-vigo -P mypass123 claude              # Custom password
-vigo -T 15 -E 30 cursor               # 15min lock, 30min exit timeout
-vigo -T 0 -E 0 claude                 # Disable timeouts (default behavior)
+aigo --attach myproject               # Attach to existing tmux session
+aigo -P mypass123 claude              # Custom password
+aigo -T 15 -E 30 cursor               # 15min lock, 30min exit timeout
+aigo -T 0 -E 0 claude                 # Disable timeouts (default behavior)
 
 # Run multiple sessions (ports auto-selected)
-vigo -s project-a claude              # Gets port 3000
-vigo -s project-b cursor              # Gets port 3001 (auto)
+aigo -s project-a claude              # Gets port 3000
+aigo -s project-b cursor              # Gets port 3001 (auto)
 ```
 
 ## Configuration
@@ -144,17 +162,42 @@ export const config = {
 };
 ```
 
+## Tunnel Options
+
+aigo supports two tunnel providers for remote access:
+
+| Feature | ngrok | cloudflared |
+|---------|-------|-------------|
+| Signup required | Yes | No |
+| Free tier limits | 1 tunnel, rate limits | Unlimited quick tunnels |
+| Custom domains | Paid plans | Requires Cloudflare account |
+| URL format | `*.ngrok-free.app` | `*.trycloudflare.com` |
+| Authentication | Required (authtoken) | Not required |
+
+**Recommendation:** Use cloudflared for quick testing (no signup needed). Use ngrok if you need stable URLs or have an existing account.
+
+```bash
+# Use cloudflared (no signup required)
+aigo --tunnel cloudflared claude
+
+# Use ngrok (default, requires signup)
+aigo claude
+
+# Local only (no tunnel)
+aigo --tunnel none claude
+```
+
 ## How It Works
 
-1. **vigo** creates a tmux session and runs `claude` or `agent` inside it
+1. **aigo** creates a tmux session and runs `claude` or `agent` inside it
 2. A local web server starts, serving an xterm.js terminal
 3. The server attaches to the tmux session via node-pty
 4. Your browser connects via WebSocket for real-time terminal streaming
-5. ngrok creates a public HTTPS tunnel for remote access (default)
+5. A tunnel (ngrok or cloudflared) creates a public HTTPS URL for remote access
 
 ```
 ┌────────────────────────────────────────┐
-│  vigo - Claude Code Web Terminal       │
+│  aigo - Claude Code Web Terminal       │
 ├────────────────────────────────────────┤
 │  Session:  claude-code                 │
 │  Local:    http://localhost:3000       │
@@ -171,7 +214,7 @@ Access URL:
 
 | Feature | Claude Code | Cursor Agent |
 |---------|-------------|--------------|
-| Command | `vigo claude` | `vigo cursor` |
+| Command | `aigo claude` | `aigo cursor` |
 | CLI Binary | `claude` | `agent` |
 | Authentication | Claude API key / OAuth | Browser login or `CURSOR_API_KEY` |
 | Models | Claude models | Multiple (GPT-5, Claude, etc.) via subscription |
@@ -181,7 +224,7 @@ Access URL:
 
 ## Security
 
-vigo uses multiple layers of security:
+aigo uses multiple layers of security:
 
 1. **URL Token** - A random 4-character token in the URL path (`/t/<token>`)
 2. **Password** - A 6-character alphanumeric password (or custom password via `-P`)
@@ -194,17 +237,17 @@ vigo uses multiple layers of security:
 - Password uses unambiguous characters (no 0/O, 1/l/I)
 - Lock screen requires re-entering password after inactivity (when enabled)
 - Session auto-terminates and kills tmux after extended inactivity (when enabled)
-- HTTPS via ngrok (encrypted in transit)
+- HTTPS via tunnel (encrypted in transit)
 
 **Recommendations:**
-- Use HTTPS (ngrok provides this automatically)
+- Use HTTPS (both ngrok and cloudflared provide this automatically)
 - Don't share your access URL or password publicly
 - Use strong custom passwords for sensitive sessions
 - Enable timeouts (`-T 15 -E 30`) for shared or sensitive environments
 
 ## Session Timeouts
 
-vigo has two optional timeout mechanisms (both disabled by default for persistent sessions):
+aigo has two optional timeout mechanisms (both disabled by default for persistent sessions):
 
 ### Lock Timeout (default: disabled)
 When enabled with `-T <minutes>`, the session locks after the specified period of no interaction (mouse movement, typing, etc.) and requires password re-entry. The WebSocket connection stays open, so you don't lose any terminal state.
@@ -215,11 +258,11 @@ When enabled with `-E <minutes>`, the session completely terminates after the sp
 - Claude Code / Cursor Agent is stopped
 - The server exits
 
-Enable timeouts for security in shared environments: `vigo -T 15 -E 30 claude`
+Enable timeouts for security in shared environments: `aigo -T 15 -E 30 claude`
 
 ## Browser Notifications
 
-vigo can send browser notifications when:
+aigo can send browser notifications when:
 - The AI assistant is waiting for input
 - The WebSocket connection is lost
 
@@ -227,7 +270,7 @@ Notifications are only sent when the browser tab is not active. Allow notificati
 
 ## Mobile Controls
 
-When accessing vigo from a mobile device (phone or tablet), control buttons appear at the bottom of the screen:
+When accessing aigo from a mobile device (phone or tablet), control buttons appear at the bottom of the screen:
 
 | Button | Action | Description |
 |--------|--------|-------------|
@@ -246,34 +289,34 @@ The buttons are automatically shown based on:
 
 ## Running Persistently
 
-To keep vigo running indefinitely (even after closing your terminal), run it inside tmux or use a process manager:
+To keep aigo running indefinitely (even after closing your terminal), run it inside tmux or use a process manager:
 
 ```bash
-# Run vigo inside its own tmux session
-tmux new-session -d -s vigo-server 'vigo claude'
+# Run aigo inside its own tmux session
+tmux new-session -d -s aigo-server 'aigo claude'
 
 # Attach to check status
-tmux attach -t vigo-server
+tmux attach -t aigo-server
 
 # Or use pm2 for auto-restart on crash
-pm2 start "vigo claude" --name vigo-session
+pm2 start "aigo claude" --name aigo-session
 ```
 
-When the vigo server stays running, your ngrok URL remains stable and you can return to the same URL anytime.
+When the aigo server stays running, your tunnel URL remains stable and you can return to the same URL anytime. Note: cloudflared quick tunnel URLs change on restart, while ngrok URLs persist within a session.
 
 ## Auto Port Selection
 
-If the default port (3000) or your specified port is already in use, vigo automatically finds the next available port:
+If the default port (3000) or your specified port is already in use, aigo automatically finds the next available port:
 
 ```
 ⚠ Port 3000 in use, using port 3001 instead
 ```
 
-This allows running multiple vigo sessions simultaneously without manual port management.
+This allows running multiple aigo sessions simultaneously without manual port management.
 
 ## Exiting and Cleanup
 
-vigo provides different exit behaviors depending on how you terminate the session:
+aigo provides different exit behaviors depending on how you terminate the session:
 
 ### Exit Behavior Summary
 
@@ -290,7 +333,7 @@ Click the **Exit** button in the top-right corner of the web interface to:
 2. Kill the PTY process
 3. Kill the tmux session
 4. Close all WebSocket connections
-5. Shut down the vigo server
+5. Shut down the aigo server
 6. Exit the process
 
 **Result:** Everything is cleaned up - tmux session, server, and process all terminate. The web client shows a "Session Ended" message.
@@ -299,7 +342,7 @@ This is useful when you're completely done with a session and want to free all r
 
 ### Session Persistence (Ctrl+C on console)
 
-When you press `Ctrl+C` on the terminal running vigo:
+When you press `Ctrl+C` on the terminal running aigo:
 1. The web server stops
 2. The tunnel closes (if running)
 3. **The tmux session keeps running!**
@@ -310,9 +353,9 @@ When you press `Ctrl+C` on the terminal running vigo:
 Re-attach later:
 
 ```bash
-# Via vigo (starts new web server for existing session)
-vigo --attach claude-code
-vigo --attach cursor-agent
+# Via aigo (starts new web server for existing session)
+aigo --attach claude-code
+aigo --attach cursor-agent
 
 # Or directly with tmux (local terminal only)
 tmux attach -t claude-code
@@ -401,7 +444,7 @@ ngrok config add-authtoken YOUR_TOKEN
 
 Free ngrok accounts are limited to 1 simultaneous tunnel. If you see this error, it means an ngrok process from a previous session is still running.
 
-vigo will detect this and show you the command to kill it:
+aigo will detect this and show you the command to kill it:
 
 ```
 Error: An ngrok process is already running.
@@ -411,7 +454,7 @@ To kill the existing ngrok process, run:
   kill 12345
 
 Or to run without a tunnel:
-  vigo --tunnel none cursor
+  aigo --tunnel none cursor
 ```
 
 You can also find and kill ngrok manually:
@@ -425,6 +468,21 @@ kill <pid>
 
 # Or kill all ngrok processes
 pkill -f "ngrok http"
+```
+
+### cloudflared connection issues
+
+If cloudflared fails to connect:
+
+```bash
+# Check if cloudflared is installed
+which cloudflared
+
+# Test a quick tunnel manually
+cloudflared tunnel --url http://localhost:3000
+
+# Check for firewall issues (verbose output)
+cloudflared tunnel --url http://localhost:3000 --loglevel debug
 ```
 
 ### WebSocket connection fails
@@ -441,11 +499,11 @@ Try resizing your browser window to trigger a terminal resize.
 
 ```bash
 # Run without installing globally
-node bin/vigo.js claude
-node bin/vigo.js cursor
+node bin/aigo.js claude
+node bin/aigo.js cursor
 
 # Watch for changes (requires nodemon)
-npx nodemon bin/vigo.js claude
+npx nodemon bin/aigo.js claude
 ```
 
 ## License
