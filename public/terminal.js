@@ -51,7 +51,6 @@
     const mobileToggleBtn = document.getElementById('mobile-mode-toggle');
     const mobileEnterBtn = document.getElementById('mobile-enter-btn');
     const mobileStopBtn = document.getElementById('mobile-stop-btn');
-    const mobileExitBtn = document.getElementById('mobile-exit-btn');
     const mobileHistoryBtn = document.getElementById('mobile-history-btn');
     const historyOverlay = document.getElementById('history-overlay');
     const historyCloseBtn = document.getElementById('history-close-btn');
@@ -448,14 +447,6 @@
         updateActivity();
         mobileButtonFeedback(mobileStopBtn);
         terminal.focus();
-      }
-    });
-    
-    // Mobile exit button handler (shows confirmation dialog)
-    mobileExitBtn.addEventListener('click', () => {
-      if (authenticated && !isLocked) {
-        mobileButtonFeedback(mobileExitBtn);
-        showExitConfirm();
       }
     });
     

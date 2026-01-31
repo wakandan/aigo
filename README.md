@@ -278,7 +278,6 @@ When accessing aigo from a mobile device (phone or tablet), control buttons appe
 | **Mode** | `Shift+Tab` | Toggle between chat/edit modes in Claude Code or switch modes in Cursor Agent |
 | **Enter** | `Enter` | Send Enter key to confirm prompts or submit input |
 | **Stop** | `Ctrl+C` | Interrupt the current operation (stop running commands or cancel AI responses) |
-| **Exit** | Cleanup | Shows confirmation dialog, then kills tmux session and stops the server |
 
 These buttons are useful because mobile keyboards don't easily support modifier key combinations like Ctrl+C or Shift+Tab.
 
