@@ -244,27 +244,6 @@ The buttons are automatically shown based on:
 - Screen width (768px or less)
 - Coarse pointer media query (touch screens)
 
-### Navigation Buttons
-
-On mobile devices, navigation buttons appear on the right side of the screen:
-
-| Button | Action |
-|--------|--------|
-| **📜** | Sends Escape + tmux copy mode (Ctrl+b [) |
-| **▲** | Sends Escape + Up arrow |
-| **▼** | Sends Escape + Down arrow |
-
-**Important Limitation:** When using Cursor Agent or Claude Code (TUI applications), these apps use the terminal's **alternate screen buffer** and capture all keyboard input. The navigation buttons may not scroll the view because:
-- The app intercepts all input as text
-- Alternate buffer doesn't support traditional scrollback
-
-**When scrolling works:**
-- After exiting Cursor Agent (in regular shell)
-- In tmux copy mode (if you can enter it)
-- When the terminal is showing normal buffer content
-
-**Alternative for Cursor Agent:** Use the app's built-in navigation (typically arrow keys within its interface, or specific keybindings documented by the app).
-
 ## Running Persistently
 
 To keep vigo running indefinitely (even after closing your terminal), run it inside tmux or use a process manager:

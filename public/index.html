@@ -216,48 +216,6 @@
       width: 100%;
     }
     
-    /* Scroll buttons for mobile */
-    #scroll-buttons {
-      display: none;
-      position: fixed;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      flex-direction: column;
-      gap: 8px;
-      z-index: 50;
-    }
-    
-    @media (max-width: 768px), (pointer: coarse) {
-      #scroll-buttons {
-        display: flex;
-      }
-    }
-    
-    .scroll-btn {
-      width: 44px;
-      height: 44px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border);
-      border-radius: 50%;
-      color: var(--accent);
-      font-size: 20px;
-      font-weight: bold;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-      transition: all 0.2s;
-      -webkit-tap-highlight-color: transparent;
-    }
-    
-    .scroll-btn:active {
-      background: var(--accent);
-      color: var(--bg-primary);
-      transform: scale(0.95);
-    }
-    
     /* Custom scrollbar */
     .xterm-viewport::-webkit-scrollbar {
       width: 8px;
@@ -574,13 +532,6 @@
       <button id="mobile-enter-btn" class="mobile-btn" title="Send Enter key">Enter</button>
       <button id="mobile-stop-btn" class="mobile-btn" title="Stop (Ctrl+C)">Stop</button>
       <button id="mobile-exit-btn" class="mobile-btn" title="Exit session">Exit</button>
-    </div>
-    
-    <!-- Navigation buttons for Cursor Agent / Claude Code -->
-    <div id="scroll-buttons">
-      <button id="scroll-mode-btn" class="scroll-btn" title="Exit input mode (Escape + tmux copy mode)">📜</button>
-      <button id="scroll-up-btn" class="scroll-btn" title="Navigate up (Escape + Up arrow)">▲</button>
-      <button id="scroll-down-btn" class="scroll-btn" title="Navigate down (Escape + Down arrow)">▼</button>
     </div>
   </div>
   
