@@ -228,16 +228,45 @@ aigo uses multiple layers of security:
 
 1. **URL Token** - A random 4-character token in the URL path (`/t/<token>`)
 2. **Password** - A 6-character alphanumeric password (or custom password via `-P`)
-3. **Session Lock** - Screen locks after inactivity (disabled by default, enable with `-T <mins>`)
-4. **Auto Exit** - Session terminates after inactivity (disabled by default, enable with `-E <mins>`)
+3. **Brute-Force Protection** - Progressive delays and lockout after failed attempts
+4. **Session Lock** - Screen locks after inactivity (disabled by default, enable with `-T <mins>`)
+5. **Auto Exit** - Session terminates after inactivity (disabled by default, enable with `-E <mins>`)
 
 **Security features:**
 - Token required in URL (403 Forbidden without it)
 - Password required before terminal access
 - Password uses unambiguous characters (no 0/O, 1/l/I)
+- Brute-force protection with progressive delays (see below)
 - Lock screen requires re-entering password after inactivity (when enabled)
 - Session auto-terminates and kills tmux after extended inactivity (when enabled)
 - HTTPS via tunnel (encrypted in transit)
+
+### Brute-Force Protection
+
+aigo automatically protects against password brute-force attacks with:
+- **Progressive delays** after 5 failed attempts
+- **IP-based tracking** that persists across page refreshes
+- **15-minute lockout** after 10 failed attempts
+
+| Attempt | Behavior |
+|---------|----------|
+| 1-4 | Instant response |
+| 5 | 1 second wait (input disabled, countdown shown) |
+| 6 | 2 second wait |
+| 7 | 4 second wait |
+| 8 | 8 second wait |
+| 9 | 16 second wait |
+| 10+ | **IP locked out for 15 minutes** |
+
+After 5 failed attempts, the password input is disabled and a countdown timer shows the remaining wait time. After 10 failed attempts, the IP address is locked out for 15 minutes - refreshing the page won't reset the counter.
+
+Configure in `lib/config.js`:
+```javascript
+maxAuthAttempts: 10,      // Lock out IP after this many failures
+authDelayThreshold: 5,    // Start delays after this many failures  
+authBaseDelayMs: 1000,    // Base delay (doubles each attempt)
+authLockoutMins: 15,      // Lockout duration after max attempts
+```
 
 **Recommendations:**
 - Use HTTPS (both ngrok and cloudflared provide this automatically)

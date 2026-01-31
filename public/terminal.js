@@ -645,12 +645,93 @@
             }
             
             if (msg.type === 'auth_failed') {
-              authError.textContent = 'Invalid password';
               if (!isLocked) {
                 savedPassword = null;
               }
               passwordInput.value = '';
-              passwordInput.focus();
+              
+              // Check if there's a delay (brute-force protection kicked in)
+              if (msg.delayMs && msg.delayMs > 0) {
+                // Disable input and show countdown
+                passwordInput.disabled = true;
+                authBtn.disabled = true;
+                
+                let remainingMs = msg.delayMs;
+                const updateCountdown = () => {
+                  const seconds = Math.ceil(remainingMs / 1000);
+                  authError.textContent = `Too many attempts. Wait ${seconds}s (${msg.attemptsRemaining} attempts remaining)`;
+                  authError.style.color = '#ffaa00';
+                };
+                updateCountdown();
+                
+                const countdownInterval = setInterval(() => {
+                  remainingMs -= 100;
+                  if (remainingMs <= 0) {
+                    clearInterval(countdownInterval);
+                    passwordInput.disabled = false;
+                    authBtn.disabled = false;
+                    authError.textContent = `Invalid password (${msg.attemptsRemaining} attempts remaining)`;
+                    authError.style.color = '#ff5555';
+                    passwordInput.focus();
+                  } else {
+                    updateCountdown();
+                  }
+                }, 100);
+              } else {
+                // No delay, just show error with attempts remaining
+                let errorMsg = 'Invalid password';
+                if (typeof msg.attemptsRemaining === 'number') {
+                  errorMsg += ` (${msg.attemptsRemaining} attempts remaining)`;
+                }
+                authError.textContent = errorMsg;
+                authError.style.color = '#ff5555';
+                passwordInput.focus();
+              }
+              return;
+            }
+            
+            if (msg.type === 'auth_locked') {
+              // Locked out - too many attempts
+              passwordInput.disabled = true;
+              authBtn.disabled = true;
+              authBtn.textContent = 'Locked';
+              authError.style.color = '#ff5555';
+              if (!isLocked) {
+                savedPassword = null;
+              }
+              
+              // Show countdown if lockout time is provided
+              if (msg.lockoutRemainingMs && msg.lockoutRemainingMs > 0) {
+                let remainingMs = msg.lockoutRemainingMs;
+                const updateLockoutCountdown = () => {
+                  const mins = Math.floor(remainingMs / 60000);
+                  const secs = Math.ceil((remainingMs % 60000) / 1000);
+                  if (mins > 0) {
+                    authError.textContent = `Locked out. Try again in ${mins}m ${secs}s`;
+                  } else {
+                    authError.textContent = `Locked out. Try again in ${secs}s`;
+                  }
+                };
+                updateLockoutCountdown();
+                
+                const lockoutInterval = setInterval(() => {
+                  remainingMs -= 1000;
+                  if (remainingMs <= 0) {
+                    clearInterval(lockoutInterval);
+                    // Re-enable and allow retry
+                    passwordInput.disabled = false;
+                    authBtn.disabled = false;
+                    authBtn.textContent = 'Connect';
+                    authError.textContent = 'You can try again now';
+                    authError.style.color = '#00ff88';
+                    passwordInput.focus();
+                  } else {
+                    updateLockoutCountdown();
+                  }
+                }, 1000);
+              } else {
+                authError.textContent = msg.message || 'Too many failed attempts. Please reconnect.';
+              }
               return;
             }
             
